@@ -1,0 +1,2158 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ペリペリ | めくるたび、別世界。</title>
+<style>
+  * { box-sizing:border-box }
+  :root { --ink:#191925; --paper:#fff9e8; --yellow:#ffdb27; --pink:#ff83b5 }
+  body {
+    margin:0; color:var(--ink); user-select:none;
+    font: bold 16px/1.5 "Hiragino Sans","Yu Gothic","Noto Sans CJK JP",sans-serif;
+    background:#3959ed radial-gradient(#243fc4 1.2px, transparent 1.6px) center/17px 17px;
+    overflow:hidden;
+  }
+  #app { height:100dvh; display:grid; place-items:center }
+  .doodles { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
+  button {
+    color:inherit; font:inherit; cursor:pointer; border:2px solid;
+    background:var(--paper); border-radius:40px; padding:7px 16px;
+    box-shadow:0 3px var(--ink); transition:transform 100ms,box-shadow 100ms;
+  }
+  button:hover { transform:translateY(-2px); background:var(--yellow) }
+  button:active { transform:translateY(3px); box-shadow:none }
+  button:focus-visible { outline:4px solid #ff5d99; outline-offset:4px }
+  .hidden { display:none!important }
+  #tools, #record { position:absolute; top:26px; z-index:3; display:flex; gap:12px; align-items:center }
+  #record { left:30px; color:white; font:900 22px Arial,sans-serif; letter-spacing:0.02em; gap:9px }
+  #record small { font-size:12px; letter-spacing:.12em; display:block; margin-bottom:1px }
+  #tools { right:30px }
+  #tools button { display:grid; place-items:center; width:46px; height:46px; padding:0 }
+  svg.icon { width:24px; height:24px; stroke:currentColor; fill:none; stroke-linecap:round; stroke-linejoin:round; stroke-width:2.3 }
+  #sound[aria-pressed=true] .mute, #sound[aria-pressed=false] .waves { display:none }
+  #stage {
+    position:relative; width:min(620px, 92vw, 68dvh); aspect-ratio:620/840;
+    background:var(--paper); container-type:inline-size; border-radius:3.5%;
+    outline:3px solid; box-shadow:6px 9px var(--ink), 12px 20px 0 #1327a433;
+  }
+  #c { width:100%; height:100%; border-radius:inherit; touch-action:none; display:block; cursor:grab }
+  #c:active { cursor:grabbing }
+  #gameOverlay, #gameHud { position:absolute; inset:0; text-align:center; display:flex; flex-direction:column; align-items:center }
+  #gameOverlay { justify-content:center; font-weight:900; gap:3.4cqw }
+  #hero { width:93%; overflow:visible }
+  #ovTitle { font-size:5cqw; margin:0; letter-spacing:.05em }
+  #ovSub { font-size:3.35cqw; line-height:1.7 }
+  #ovSub strong { background:linear-gradient(transparent 60%,var(--yellow) 60%) }
+  #btnFreePlay {
+    background:var(--pink); border: .65cqw solid; box-shadow:0 1.15cqw var(--ink);
+    display:flex; gap:3cqw; align-items:center; justify-content:center;
+    width:61%; padding:2.6cqw 0; font-size:5cqw; letter-spacing:.06em;
+  }
+  #btnFreePlay::before { content:""; border:1.8cqw solid transparent; border-left:3cqw solid; border-right:none }
+  #btnFreePlay:hover { background:#ff9cc4 }
+  #btnFreePlay:active { box-shadow:none }
+  #btnPlay { font-size:3.3cqw; border:none; background:none; box-shadow:none; padding:1cqw; text-decoration:underline; text-underline-offset:1cqw }
+  #gameOverlay.result { background:var(--paper); border-radius:inherit; gap:5cqw }
+  .result #hero, #gameOverlay:not(.result) #ovTitle { display:none }
+  .result #ovTitle { background:var(--yellow); font-size:6cqw; padding:0 3cqw; transform:rotate(-4deg) }
+  .bigScore { font:1000 italic 16cqw/1 Arial,sans-serif; text-shadow:.6cqw .6cqw var(--pink) }
+  .resultBreakdown { display:flex; gap:4cqw; font-size:3.3cqw }
+  .resultBreakdown b { display:block; font-size:5cqw }
+  #gameHud { pointer-events:none; padding:5cqw; gap:2cqw; font-size:3.2cqw; font-variant-numeric:tabular-nums }
+  #stats { display:flex; align-items:center; justify-content:space-between; padding:1cqw 4cqw; background:var(--paper); border:.5cqw solid; border-radius:5cqw; width:100% }
+  #hudCombo { font:900 italic 6cqw Arial,sans-serif }
+  #track { height:2cqw; width:84%; background:#fff; border:.4cqw solid; border-radius:8px; overflow:hidden }
+  #grace { background:var(--pink); height:100%; transform-origin:left }
+  #prompt { margin-top:auto; background:var(--ink); color:white; font-size:3.5cqw; border-radius:6cqw; padding:1.5cqw 4cqw }
+  #panel { position:absolute; right:24px; top:88px; z-index:4; width:min(312px,90vw); max-height:calc(100dvh - 105px); overflow:auto; padding:19px; background:var(--paper); border:3px solid; border-radius:18px; font-size:13px; box-shadow:4px 5px }
+  h1 { font-size:17px; margin:0 0 12px }
+  .row { margin:10px 0 }
+  label { display:flex; justify-content:space-between }
+  .val { color:#3655da }
+  input { width:100%; accent-color:#3959ed; margin:2px 0 }
+  hr { border:0; border-bottom:2px dashed #19192538; margin:15px 0 }
+  #albumBtn { position:absolute; top:26px; left:24px; z-index:2; background:var(--yellow) }
+  #album { width:min(540px,94vw); max-height:88dvh; padding:20px; color:inherit; background:var(--paper); border:3px solid; border-radius:24px; box-shadow:5px 6px }
+  #album::backdrop { background:#0b1247b3 }
+  #album form { float:right }
+  #album h2 { margin:0 0 14px; font-size:18px }
+  #album p { font-size:13px; margin:14px 0 0 }
+  #grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px }
+  #grid button { border-radius:10px; overflow:hidden; padding:0; min-height:88px; font-size:11px; line-height:1.4 }
+  #grid canvas { width:100%; display:block }
+  #grid span { display:block; padding:5px 0 }
+  #grid button:disabled { cursor:default; color:#685d7a; background:#e6dfec; box-shadow:none; transform:none }
+  #rhythm,#caption { position:absolute; left:50%; transform:translateX(-50%); white-space:nowrap; border-radius:32px; background:#191925de; color:white; font-size:3.15cqw; padding:1.3cqw 3.5cqw; pointer-events:none }
+  #caption { bottom:4% }
+  #rhythm { top:4%; display:flex; gap:2.1cqw; align-items:center }
+  #gameHud:not(.hidden) ~ #rhythm { top:17% }
+  #pulse { color:var(--yellow); font:bold 4.3cqw/1 Arial }
+  #music[aria-pressed=false] path:last-child { display:block }
+  #music[aria-pressed=true] path:last-child { display:none }
+  #gameOverlay.result #btnPlay { order:1; font-size:4cqw }
+  #gameOverlay.result #btnFreePlay { order:2; background:none; border:0; box-shadow:none; font-size:3.4cqw }
+  #gameOverlay.result #btnFreePlay::before { display:none }
+  @media (max-width:1120px) {
+    #stage { width:min(620px,92vw,calc((100dvh - 104px)*.738)) ; margin-top:66px }
+    #tools,#record { top:12px }
+    #tools { right:14px; gap:7px }
+    #record { left:14px; font-size:17px }
+    #albumBtn { top:12px; left:12px; font-size:13px; padding:8px 10px }
+    #tools button { width:40px; height:40px }
+    #panel { right:12px; top:65px }
+  }
+  @media (max-width:430px) {
+    #tools { gap:5px; right:8px }
+    #tools button { width:34px; height:34px }
+    svg.icon { width:20px; height:20px }
+    #record small { font-size:9px }
+    #record svg { display:none }
+    #albumBtn { left:8px; padding:6px 8px }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <svg class="doodles" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" fill="none" stroke="#233eb6" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M-30 420Q150 323 211 399C272 471 138 502 156 403Q175 321 307 325M1254 598q-121 -58 -81 -119t86 17q14 84 -133 176"/>
+    <path d="M259 618l-74 99 65 -18 -22 76 85 -117 -66 25Z M1186 111l10 60 62 14 -60 12 -10 61 -18 -60 -57 -9 57 -15Z"/>
+    <path d="M200 132l14 45 43 -8 -32 35 23 40 -48 -20 -32 31 3 -51 -42 -18 47 -9Z M1432 756l-64 36 -16 -56 -64 40 -15 -62 -66 32"/>
+    <path stroke="#6a89ff" d="M345 511l5 22m-16 -9 27 -6M94 579l-13 20m-5 -16 22 13M1305 304l11 27m-20 -10 29 -11M1088 768l7 34m-21 -12 34 -10M333 109l19 16m-17 3 15 -22"/>
+    <path d="M-10 831l81 -30m-50 65 64 -45M1380 421l63 -54m-38 73 57 -25M365 263l-44 -37m58 15 -13 -45"/>
+  </svg>
+  <div id="record">
+    <svg width="42" height="42" viewBox="0 0 44 44" fill="#ffdb27" stroke="#191925" stroke-width="2.5" stroke-linejoin="round" aria-hidden="true">
+      <path d="M8 30L3 11l11 7 8 -13 8 13 11 -7 -5 19Zm1 3h26v5H9z"/>
+    </svg>
+    <div><small>BEST COMBO</small><span id="ovBest">×0</span></div>
+  </div>
+  <button id="albumBtn">絵帳 0/12</button>
+  <dialog id="album" aria-label="絵帳">
+    <form method="dialog"><button aria-label="閉じる">×</button></form>
+    <h2>見つけた絵から遊ぶ</h2>
+    <div id="grid"></div>
+    <p>黄色い星からめくると、ひみつの絵が現れるよ。</p>
+  </dialog>
+  <div id="tools">
+    <button id="btnScoreMode" class="hidden" aria-label="ホーム" title="ホーム"><svg class="icon" viewBox="0 0 24 24"><path d="M2 11L12 2l10 9M5 9v12h5v-7h4v7h5V9"/></svg></button>
+    <button id="btnReset" class="hidden" aria-label="リセット" title="リセット (Space)"><svg class="icon" viewBox="0 0 24 24"><path d="M4 10a8.5 8.5 0 1 1 1 7M4 4v6h6"/></svg></button>
+    <button id="music" aria-label="音楽" title="音楽" aria-pressed="true"><svg class="icon" viewBox="0 0 24 24"><path d="M8 17V6L20 3V14M8 9L20 6"/><ellipse cx="5" cy="18" rx="3" ry="2.5" fill="currentColor"/><ellipse cx="17" cy="15" rx="3" ry="2.5" fill="currentColor"/><path d="M2 2L22 22"/></svg></button>
+    <button id="sound" aria-label="効果音" title="効果音" aria-pressed="true"><svg class="icon" viewBox="0 0 24 24"><path fill="currentColor" d="M2 9h4l6 -5v16l-6 -5H2Z"/><path class="waves" d="M16 8q4 4 0 8m3 -11q6 7 0 14"/><path class="mute" d="M16 9l6 6m0 -6 -6 6"/></svg></button>
+    <button id="settings" aria-label="感触の調整" title="感触の調整" aria-expanded="false" aria-controls="panel"><svg class="icon" viewBox="0 0 24 24"><path d="M3 7h18M3 17h18"/><g fill="white"><circle cx="8" cy="7" r="3"/><circle cx="16" cy="17" r="3"/></g></svg></button>
+  </div>
+  <div id="stage">
+    <canvas id="c" aria-label="紙をドラッグして剥がす"></canvas>
+    <div id="gameHud" class="hidden">
+      <div id="stats"><span><span id="hudSheets"></span> 枚目</span><span id="hudCombo"></span><span id="hudTimer"></span></div>
+      <div id="track"><div id="grace"></div></div>
+      <div id="prompt"></div>
+    </div>
+    <div id="caption" class="hidden"></div>
+    <div id="rhythm" class="hidden"><span id="pulse">♫</span><span id="hit"></span></div>
+    <div id="gameOverlay">
+      <svg id="hero" viewBox="0 0 560 422" role="img" aria-label="ペリペリ" stroke="#191925" stroke-linecap="round" stroke-linejoin="round">
+        <defs>
+          <path id="spark" d="M0 -27 Q3 -3 21 0Q3 3 0 27Q-3 3 -21 0Q-3 -3 0 -27Z"/>
+          <path id="smile" d="M102 -13A103 103 0 1 0 0 103Q64 88 102 -13Z"/>
+          <g id="pair" fill="none">
+            <path d="M0 74L35 29Q41 21 49 31L105 96M88 16a12 12 0 1 1 24 0a12 12 0 1 1 -24 0" />
+            <path d="M155 16v46M216 13v37Q216 93 168 108"/>
+          </g>
+          <g id="letters"><use href="#pair"/><use href="#pair" x="259"/></g>
+        </defs>
+        <g stroke-width="4" fill="#ffdb27">
+          <use href="#spark" transform="translate(96 173) rotate(-11) scale(1.15)"/>
+          <use href="#spark" transform="translate(137 121) scale(.57)" fill="#ff83b5"/>
+          <use href="#spark" transform="translate(453 151) scale(.86)" fill="#ff83b5"/>
+          <use href="#spark" transform="translate(425 196) scale(.53)"/>
+        </g>
+        <g stroke-width="7" fill="none"><path d="M142 88l-35 -19m52 -3 -19 -31m264 42 29 -32m-15 57 37 -13"/></g>
+        <g transform="translate(278 130) rotate(-14)" stroke-width="6">
+          <use href="#smile" transform="translate(3 8)" fill="#191925"/>
+          <use href="#smile" fill="#ffdb27"/>
+          <g fill="#191925"><ellipse cx="-36" cy="-21" rx="7" ry="19"/><ellipse cx="24" cy="-21" rx="7" ry="19"/></g>
+          <g fill="#ff8499" stroke="none"><ellipse cx="-60" cy="5" rx="15" ry="8"/><ellipse cx="48" cy="5" rx="15" ry="8"/></g>
+          <path d="M-56 17Q-21 75 41 19M-61 21l10 -8M36 15l10 8" stroke-width="8" fill="none"/>
+          <path fill="#fff" d="M0 103Q64 88 102 -13Q22 -7 0 103Z"/>
+          <path d="M18 81Q46 65 78 21Q42 33 18 81" fill="#e2defb" stroke="none"/>
+        </g>
+        <g transform="translate(56 266) rotate(-5 220 50) skewX(-10)">
+          <use href="#letters" stroke="#fff" stroke-width="58" y="5"/>
+          <use href="#letters" stroke-width="43" y="10"/>
+          <use href="#letters" stroke="#fa72aa" stroke-width="31" y="10"/>
+          <use href="#letters" stroke-width="42"/>
+          <use href="#letters" stroke="#ffdc28" stroke-width="29"/>
+          <g fill="white" stroke-width="6"><circle cx="100" cy="16" r="10"/><circle cx="359" cy="16" r="10"/></g>
+        </g>
+      </svg>
+      <h2 id="ovTitle"></h2>
+      <div class="bigScore hidden" id="ovBigScore"></div>
+      <div class="resultBreakdown hidden" id="ovBreakdown"></div>
+      <div id="ovSub">壁紙の向こうに、何がある？<br>ドラッグでめくって、<strong>12枚の絵を見つけよう！</strong></div>
+      <button id="btnFreePlay">めくってみる</button>
+      <button id="btnPlay">コンボに挑戦</button>
+    </div>
+  </div>
+  <div id="panel" class="hidden">
+    <h1>感触の調整</h1>
+    <button id="btnDump">設定ダンプ</button>
+    <hr>
+    <div class="row">
+      <label>基礎接着強度 <span class="val" id="v_baseAdhesion"></span></label>
+      <input type="range" id="s_baseAdhesion" min="1" max="100" step="1">
+    </div>
+    <div class="row">
+      <label>剥離進行速度 <span class="val" id="v_peelRate"></span></label>
+      <input type="range" id="s_peelRate" min="0.2" max="10" step="0.1">
+    </div>
+    <div class="row">
+      <label>自走注入係数(直接注入・非分割) <span class="val" id="v_propagation"></span></label>
+      <input type="range" id="s_propagation" min="0" max="1.5" step="0.01">
+    </div>
+    <div class="row">
+      <label>進行減衰率(手を止めた時の落ち着き) <span class="val" id="v_decay"></span></label>
+      <input type="range" id="s_decay" min="0.01" max="0.5" step="0.01">
+    </div>
+    <div class="row">
+      <label>シアばね剛性(布のよじれ) <span class="val" id="v_stiffness"></span></label>
+      <input type="range" id="s_stiffness" min="0.05" max="1" step="0.01">
+    </div>
+    <div class="row">
+      <label>つまみ追従力 <span class="val" id="v_grabStiff"></span></label>
+      <input type="range" id="s_grabStiff" min="0.05" max="1" step="0.01">
+    </div>
+    <div class="row">
+      <label>ばね減衰(空気抵抗) <span class="val" id="v_damping"></span></label>
+      <input type="range" id="s_damping" min="0.80" max="0.999" step="0.001">
+    </div>
+    <div class="row">
+      <label>重力 <span class="val" id="v_gravity"></span></label>
+      <input type="range" id="s_gravity" min="0" max="2500" step="10">
+    </div>
+    <div class="row">
+      <label>紙の強度 <span class="val" id="v_tear"></span></label>
+      <input type="range" id="s_tear" min="10" max="100" step="1">
+    </div>
+    <hr>
+    <div id="status"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  // ---------------------------------------------------------------------
+  // パラメータ (すべてスライダーでリアルタイム変更可能)
+  // ---------------------------------------------------------------------
+  const params = {
+    baseAdhesion: 20,
+    // 臨界点を超え、一度走り始めれば全面まで連鎖する。
+    propagation: 0.38,
+    decay: 0.12,
+    stiffness: 0.35,
+    grabStiff: 0.35,
+    damping: 0.985,
+    gravity: 700,
+    tear: 45,
+    peelRate: 6,
+  };
+
+  const sliderDefs = [
+    ["baseAdhesion", "s_baseAdhesion", "v_baseAdhesion", 0],
+    ["propagation", "s_propagation", "v_propagation", 2],
+    ["decay", "s_decay", "v_decay", 2],
+    ["stiffness", "s_stiffness", "v_stiffness", 2],
+    ["grabStiff", "s_grabStiff", "v_grabStiff", 2],
+    ["damping", "s_damping", "v_damping", 3],
+    ["gravity", "s_gravity", "v_gravity", 0],
+    ["tear", "s_tear", "v_tear", 0],
+    ["peelRate", "s_peelRate", "v_peelRate", 2],
+  ];
+
+  function bindSliders() {
+    for (const [key, sliderId, valId, digits] of sliderDefs) {
+      const slider = document.getElementById(sliderId);
+      const valSpan = document.getElementById(valId);
+      valSpan.parentElement.htmlFor = sliderId;
+      slider.value = params[key];
+      valSpan.textContent = params[key].toFixed(digits);
+      slider.addEventListener("input", () => {
+        params[key] = parseFloat(slider.value);
+        valSpan.textContent = params[key].toFixed(digits);
+      });
+    }
+  }
+
+  // ---------------------------------------------------------------------
+  // キャンバス / DPI
+  // ---------------------------------------------------------------------
+  const canvas = document.getElementById("c");
+  const ctx = canvas.getContext("2d");
+
+  const CSS_W = 620;
+  const CSS_H = 840;
+  const DPR = Math.min(window.devicePixelRatio || 1, 2);
+
+  canvas.width = CSS_W * DPR;
+  canvas.height = CSS_H * DPR;
+  ctx.scale(DPR, DPR);
+
+  // ---------------------------------------------------------------------
+  // グリッド定義
+  // ---------------------------------------------------------------------
+  const COLS = 30;
+  const ROWS = 40;
+  const N = COLS * ROWS;
+
+  const MARGIN_X = 10;
+  const MARGIN_Y = 10;
+  const FIELD_W = CSS_W - MARGIN_X * 2;
+  const FIELD_H = CSS_H - MARGIN_Y * 2;
+  const SPACING_X = FIELD_W / (COLS - 1);
+  const SPACING_Y = FIELD_H / (ROWS - 1);
+  const SPACING = (SPACING_X + SPACING_Y) / 2;
+  const DIAG = Math.hypot(SPACING_X, SPACING_Y);
+
+  const idx = (i, j) => j * COLS + i;
+
+  // 質点データ (フラット配列)
+  let x, y, px, py, restX, restY, bonded, adhesion, paperStrength, peelProgress;
+  let tearWarningTime, tearWarningLevel;
+
+  // 8方向近傍 (剥離前線判定・伝播用)
+  const NB8 = [[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]];
+  let neighbor8; // 各点ごとの近傍インデックス配列 (端は-1)
+
+  // ばね: 構造(kind=0, 非伸長=紙の「重さ」の正体) + シア(kind=1, よじれ用の柔らかいばね)
+  // pairToSpring: 隣接2点からばね添字を引くための逆引き (剥離前線の張力計算・引きちぎれ判定に使用)
+  let springA, springB, springRest, springKind, springActive, springCount;
+  let pairToSpring;
+  const STRUCT_STIFF = 0.8; // 構造ばねは固め (スライダー非対応: 抵抗の土台)
+  const RELAX_ITERS = 8;
+
+  function buildTopology() {
+    neighbor8 = new Array(N);
+    for (let j = 0; j < ROWS; j++) {
+      for (let i = 0; i < COLS; i++) {
+        const list = [];
+        for (const [di, dj] of NB8) {
+          const ni = i + di, nj = j + dj;
+          if (ni >= 0 && ni < COLS && nj >= 0 && nj < ROWS) list.push(idx(ni, nj));
+        }
+        neighbor8[idx(i, j)] = list;
+      }
+    }
+
+    const aArr = [], bArr = [], rArr = [], kArr = [];
+    // 構造ばね (右, 下)
+    for (let j = 0; j < ROWS; j++) {
+      for (let i = 0; i < COLS; i++) {
+        const a = idx(i, j);
+        if (i < COLS - 1) { aArr.push(a); bArr.push(idx(i + 1, j)); rArr.push(SPACING_X); kArr.push(0); }
+        if (j < ROWS - 1) { aArr.push(a); bArr.push(idx(i, j + 1)); rArr.push(SPACING_Y); kArr.push(0); }
+      }
+    }
+    // シアばね (斜め)
+    for (let j = 0; j < ROWS - 1; j++) {
+      for (let i = 0; i < COLS - 1; i++) {
+        const a = idx(i, j);
+        aArr.push(a); bArr.push(idx(i + 1, j + 1)); rArr.push(DIAG); kArr.push(1);
+        aArr.push(idx(i + 1, j)); bArr.push(idx(i, j + 1)); rArr.push(DIAG); kArr.push(1);
+      }
+    }
+    springA = new Int32Array(aArr);
+    springB = new Int32Array(bArr);
+    springRest = new Float32Array(rArr);
+    springKind = new Uint8Array(kArr);
+    springCount = aArr.length;
+
+    pairToSpring = new Map();
+    for (let s = 0; s < springCount; s++) {
+      pairToSpring.set(springA[s] * N + springB[s], s);
+      pairToSpring.set(springB[s] * N + springA[s], s);
+    }
+  }
+
+  function hashNoise(i, j) {
+    // 決定的な疑似ノイズ (0..1)
+    const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
+    return s - Math.floor(s);
+  }
+
+  // 低解像度の格子をバイリニア補間して滑らかな「シミ状」ノイズ場を作る
+  // (接着ムラの視覚化・危険ゾーンの生成に使う。粒ノイズでは点状になり過ぎるため)
+  function smoothNoiseField(cols, rows, cellsX, cellsY, seed) {
+    const gw = cellsX + 1, gh = cellsY + 1;
+    const grid = new Float32Array(gw * gh);
+    for (let i = 0; i < gw * gh; i++) grid[i] = hashNoise(i * 13.7 + seed, i * 7.3 + seed * 1.7);
+    const out = new Float32Array(cols * rows);
+    for (let j = 0; j < rows; j++) {
+      const v = (j / (rows - 1)) * cellsY;
+      const gy = Math.min(cellsY - 1, Math.floor(v));
+      const fy = v - gy;
+      for (let i = 0; i < cols; i++) {
+        const u = (i / (cols - 1)) * cellsX;
+        const gx = Math.min(cellsX - 1, Math.floor(u));
+        const fx = u - gx;
+        const v00 = grid[gy * gw + gx], v10 = grid[gy * gw + gx + 1];
+        const v01 = grid[(gy + 1) * gw + gx], v11 = grid[(gy + 1) * gw + gx + 1];
+        const top = v00 + (v10 - v00) * fx;
+        const bot = v01 + (v11 - v01) * fx;
+        out[j * cols + i] = top + (bot - top) * fy;
+      }
+    }
+    return out;
+  }
+
+  let peeledCorner = 0; // どの角がめくれているか (0:左上 1:右上 2:右下 3:左下)
+
+  function spawnMembrane() {
+    x = new Float64Array(N);
+    y = new Float64Array(N);
+    px = new Float64Array(N);
+    py = new Float64Array(N);
+    restX = new Float32Array(N);
+    restY = new Float32Array(N);
+    bonded = new Uint8Array(N);
+    adhesion = new Float32Array(N);
+    paperStrength = new Float32Array(N);
+    peelProgress = new Float32Array(N); // 前線の「剥離進行度」(クリープ蓄積。adhesionLimit到達で剥離)
+    springActive = new Uint8Array(springCount).fill(1);
+
+    const seed = Math.random() * 1000;
+    const adhesionNoise = smoothNoiseField(COLS, ROWS, 6, 8, seed);
+    const strengthNoise = smoothNoiseField(COLS, ROWS, 5, 7, seed + 91.7);
+
+    for (let j = 0; j < ROWS; j++) {
+      for (let i = 0; i < COLS; i++) {
+        const k = idx(i, j);
+        const rx = MARGIN_X + i * SPACING_X;
+        const ry = MARGIN_Y + j * SPACING_Y;
+        restX[k] = rx;
+        restY[k] = ry;
+        x[k] = rx; y[k] = ry; px[k] = rx; py[k] = ry;
+        bonded[k] = 1;
+        // 配列にはスライダー値に対する倍率を持たせ、調整を現在の膜へ即時反映する。
+        adhesion[k] = 0.88 + adhesionNoise[k] * 0.24;
+        paperStrength[k] = (0.94 + strengthNoise[k] * 0.12) * 3.2;
+      }
+    }
+    tearWarningTime = new Float32Array(N);
+    tearWarningLevel = new Float32Array(N);
+    peeledCorner = gameState==="idle" ? 1 : Math.floor(Math.random()*4);
+    markX = 105 + Math.random()*(CSS_W-210);
+    markY = 195 + Math.random()*(CSS_H-360);
+    pullX = CSS_W/2;
+    pullY = CSS_H/2;
+    multiplier = 1;
+    releasedAt = 0;
+    tearFlash = null;
+    slowMoUntil = 0;
+    grabLag = 0;
+    releasedGrip = -1;
+    residualLoad = 0;
+    const corners = [
+      { i0: 0, j0: 0, di: 1, dj: 1 },
+      { i0: COLS - 1, j0: 0, di: -1, dj: 1 },
+      { i0: COLS - 1, j0: ROWS - 1, di: -1, dj: -1 },
+      { i0: 0, j0: ROWS - 1, di: 1, dj: -1 },
+    ][peeledCorner];
+
+    // 初期に2x2ブロックを剥離状態にして、少し持ち上げる
+    for (let dj = 0; dj < 2; dj++) {
+      for (let di = 0; di < 2; di++) {
+        const i = corners.i0 + di * corners.di;
+        const j = corners.j0 + dj * corners.dj;
+        const k = idx(i, j);
+        bonded[k] = 0;
+        const liftX = corners.di * (18 - di * 6);
+        const liftY = corners.dj * (18 - dj * 6);
+        x[k] = restX[k] + liftX;
+        y[k] = restY[k] + liftY;
+        px[k] = x[k]; py[k] = y[k];
+      }
+    }
+
+    pendingHit=false;
+    resetAudioState();
+    peeledCount = countPeeled();
+    michiAccum = 0;
+    tearCooldownUntil = 0;
+    tearEventCount = 0;
+    resetTelemetry();
+  }
+
+  const MARK_RADIUS = 56;
+  let markX, markY, pullX, pullY, multiplier, releasedAt;
+
+  function countPeeled() {
+    let c = 0;
+    for (let k = 0; k < N; k++) if (!bonded[k]) c++;
+    return c;
+  }
+
+  // ---------------------------------------------------------------------
+  // リビール面 (めくった下に見える気持ちいい面)
+  // ---------------------------------------------------------------------
+  // 表と裏の2枚を保持。めくり終えた絵そのものが次の紙になる。
+  const worlds = ["花柄の壁紙","光の海","星の海","土星プリン","空とぶ朝ごはん","ラーメン富士","箱入りの夜","花火の街","クリームソーダの島","星くじら","夕焼けパンケーキ","猫の花畑","銀河クラゲ"];
+  // 絵の中の光る星から引くと寄り道し、次の一枚で本来の順路に戻る。
+  const branches = {
+    2: [9,148,662], 4: [10,464,236], 6: [11,119,150], 8: [12,496,547]
+  };
+  const album = document.getElementById("album");
+  const albumBtn = document.getElementById("albumBtn");
+  const caption = document.getElementById("caption");
+  const discovered = new Set();
+  const albumKey = "periperi_album_v1";
+  try {
+    for(const id of JSON.parse(localStorage.getItem(albumKey) || "[]")) {
+      if(Number.isInteger(id) && id>0 && id<worlds.length) discovered.add(id);
+    }
+  } catch {}
+  let surface, revealCanvas, currentWorld, below;
+  function normalNext(id) {
+    if (id >= 9) id = (id-8)*2;
+    return id%8+1;
+  }
+  function prepareWorld(id, art) {
+    surface = art || paintWorld(id);
+    currentWorld = id;
+    below = normalNext(id);
+    revealCanvas = paintWorld(below);
+    spawnMembrane();
+  }
+  function visit(id) {
+    const first = !discovered.has(id) && id!==0;
+    if (first) {
+      discovered.add(id);
+      try { localStorage.setItem(albumKey, JSON.stringify([...discovered])); } catch {}
+    }
+    albumBtn.textContent = "絵帳 "+discovered.size+"/12";
+    const prefix = first ? (discovered.size===12 ? "全12枚発見！ " : "NEW  ") : "";
+    caption.textContent = id===0 ? "壁紙のどこかを、ぐっとドラッグ" :
+      prefix+worlds[id]+(branches[id] ? "　★から引くと…？" : "　↗");
+  }
+  albumBtn.onclick = () => {
+    const grid = document.getElementById("grid");
+    grid.replaceChildren();
+    for (let id=1;id<worlds.length;id++) {
+      const btn = document.createElement("button");
+      btn.disabled = !discovered.has(id);
+      const label = document.createElement("span");
+      label.textContent = btn.disabled ? (id>8 ? "★ ひみつ" : "？") : worlds[id];
+      if (!btn.disabled) {
+        const thumb = document.createElement("canvas");
+        thumb.width=160; thumb.height=180;
+        thumb.getContext("2d").drawImage(paintWorld(id, .3),0,0,160,180);
+        btn.append(thumb);
+        btn.onclick=()=>{album.close();setMode("freeplay",id);};
+      }
+      btn.append(label);
+      grid.append(btn);
+    }
+    album.showModal();
+    syncMusic();
+  };
+
+  function drawSecret(id) {
+    if (!branches[id] || gameState!=="freeplay") return;
+    const [,x,y]=branches[id];
+    ctx.save();
+    ctx.translate(x,y);
+    const size=1+.1*Math.cos(beatPhase()*Math.PI*2);
+    ctx.scale(size,size);
+    ctx.lineJoin="round";
+    const star=new Path2D("M0 -39L11 -13 39 -10 18 8 25 36 0 21 -25 36 -18 8 -39 -10 -11 -13Z");
+    ctx.strokeStyle="white";ctx.lineWidth=12;ctx.stroke(star);
+    ctx.strokeStyle="#191925";ctx.lineWidth=5;ctx.stroke(star);
+    ctx.fillStyle="#ffda25";ctx.fill(star);
+    ctx.restore();
+  }
+
+  // Canvasの切り絵。色面と細部を一度だけ描き込み、剥離中はマスクだけを更新する。
+  function paintWorld(id, resolution=DPR) {
+    const art = document.createElement("canvas");
+    art.width = CSS_W*resolution;
+    art.height = CSS_H*resolution;
+    const g = art.getContext("2d");
+    g.scale(resolution,resolution);
+    g.lineCap = g.lineJoin = "round";
+    const tau = Math.PI*2, cream="#fff7dc", ink="#241c3c", red="#fa4254";
+    let seed = id+723;
+    const rand = () => (seed = seed*16807%2147483647)/2147483647;
+    function local(x,y,angle,scale,draw) {
+      g.save(); g.translate(x,y); g.rotate(angle); g.scale(scale,scale);
+      draw();
+      g.restore();
+    }
+    function rect(x,y,w,h,color) {
+      g.fillStyle=color; g.fillRect(x,y,w,h);
+    }
+    function oval(x,y,w,h,color,angle=0) {
+      g.fillStyle=color; g.beginPath(); g.ellipse(x,y,w,h,angle,0,tau); g.fill();
+    }
+    function shape(d,color,width=0) {
+      const path = new Path2D(d);
+      if (width) {
+        g.strokeStyle=color; g.lineWidth=width; g.stroke(path);
+      } else {
+        g.fillStyle=color; g.fill(path);
+      }
+    }
+    function gradient(start,end,...colors) {
+      const grad=g.createLinearGradient(0,start,0,end);
+      colors.forEach((c,i)=>grad.addColorStop(i/(colors.length-1),c));
+      return grad;
+    }
+    function sky(...colors) { rect(0,0,620,840,gradient(0,840,...colors)); }
+    function glow(x,y,r,color) {
+      const grad=g.createRadialGradient(x,y,0,x,y,r);
+      grad.addColorStop(0,color); grad.addColorStop(1,"transparent");
+      oval(x,y,r,r,grad);
+    }
+    function spark(x,y,size,color=cream) {
+      local(x,y,0,size,()=>shape("M0 -1Q.08 -.08 .75 0Q.08 .08 0 1Q-.08 .08 -.75 0Q-.08 -.08 0 -1",color));
+    }
+    function stars(n,height=840) {
+      for(let i=0;i<n;i++){
+        const x=rand()*620, y=rand()*height;
+        if(i%17===0) spark(x,y,5+rand()*13);
+        else oval(x,y,rand()*2+.6,1.6,i%3 ? "#fff9d9bc" : "#ffa7c6");
+      }
+    }
+    function cherry(x,y) {
+      local(x,y,0,1,()=>{
+        shape("M0 -8Q0 -67 62 -91","#453454",7);
+        oval(0,0,43,40,"#b81748");
+        oval(-3,-5,39,34,red);
+        oval(-17,-19,13,7,cream,-.54);
+      });
+    }
+    function clouds(y,scale=1) {
+      local(0,y,0,scale,()=>{
+        shape("M-40 0Q30 -104 95 -52Q123 -182 233 -100Q263 -74 269 -38Q365 -57 406 0Z",cream);
+        oval(490,-6,53,6,cream);
+      });
+    }
+    function sun(x,y,r) {
+      glow(x,y,r*1.8,"#fff8a2aa");
+      oval(x,y,r,r,"#ffdb56");
+      oval(x,y-5,r-6,r-6,"#fff59b");
+    }
+    function bubbles(n) {
+      for(let i=0;i<n;i++) {
+        const x=rand()*620,y=rand()*840,r=2+rand()**3*16;
+        oval(x,y,r,r,"#deffff45");
+        oval(x-r*.32,y-r*.45,r*.32,r*.17,"#ffffffbe",-.6);
+      }
+    }
+
+    if (id===0) {
+      sky("#fff5df","#ffdfa9");
+      for (let x=0;x<620;x+=62) {
+        rect(x,0,26,840,"#fb9c8c47"); rect(x+30,0,2,840,"#e9866f63");
+      }
+      for(let j=0;j<9;j++) for(let i=0;i<6;i++){
+        local(i*124+31+(j%2)*62,j*107+34,(i%2 ? .16 : -.16),1,()=>{
+          oval(-16,22,15,6,"#71b89a",.6); oval(16,22,15,6,"#52a48b",-.6);
+          for(let k=0;k<6;k++){
+            g.rotate(tau/6); oval(0,14,9,13,"#fffdf0");
+          }
+          oval(0,0,10,10,"#f99a37"); oval(-2,-2,7,7,"#ffcf3c");
+        });
+      }
+    }
+
+    if (id===1) {
+      sky("#a4ffed","#17cbdc","#047bc2","#134292","#171954");
+      for(let i=0;i<17;i++){
+        const x=rand()*870, w=10+rand()*85;
+        shape(`M${x} 0h${w}l-440 810h${-w*2}Z`,gradient(0,720,"#efffffa8","#caffff00"));
+      }
+      for(let i=0;i<115;i++) oval(rand()*620,rand()**2*86,7+rand()*53,1+rand()*3,"#f4ffff8f");
+      // ジンベエザメの背に斑点を刷る。
+      local(310,396,-.24,1,()=>{
+        const shark="M-249 0Q-233 -78 -73 -89L-12 -153Q13 -169 32 -75Q93 -56 177 -8Q232 -28 263 -90Q279 -41 239 10Q266 54 252 88Q205 39 173 32Q68 66 -17 81Q-208 125 -249 0Z";
+        shape(shark,"#baf7ef");
+        g.save(); g.clip(new Path2D(shark));
+        shape("M-275 -200H300V120L170 15Q82 7 -11 21Q-176 60 -257 -22Z",gradient(-110,34,"#0f789f","#16346d"));
+        for(let i=-6;i<7;i++)for(let j=-4;j<3;j++){
+          oval(38*i+j*5,-31+21*j+Math.sin(i)*8,7,4,"#88e2eb");
+        }
+        g.restore();
+        shape("M-65 32Q-32 113 74 129Q56 64 13 19","#204885");
+        shape("M-242 2Q-205 27 -164 16","#213062",5);
+        oval(-169,-7,10,10,ink);oval(-172,-10,4,4,cream);
+      });
+      for(let i=0;i<19;i++){
+        local(rand()*620,(i%2 ? 105 : 557)+rand()*110,.1-rand()*.45,.4+rand()*.85,()=>{
+          shape("M-13 0L-30 -10V10Z","#ff993d");
+          oval(0,0,20,10,"#ffcf41"); oval(10,-2,2,2,ink);
+        });
+      }
+      for(let i=0;i<25;i++){
+        const x=rand()*620, y=650+rand()*190;
+        local(x,y,rand()-.5,.5+rand()*1.6,()=>{
+          shape("M0 240V0M0 65Q-26 60 -26 20M0 104Q28 102 31 49",["#1f2a73","#563ca7","#ff7092","#15bfbf"][i%4],12);
+        });
+      }
+      bubbles(80);
+    }
+
+    if (id===2) {
+      sky("#101346","#341d7d","#854494","#20165d","#0b1238");
+      glow(490,260,410,"#e33ba899");glow(50,560,320,"#248bffad");
+      stars(350);
+      for(let i=0;i<6;i++) local(rand()*790,rand()*780,-.52,1,()=>{
+        shape("M0 0L180 -3L0 5Z","#ffe9fc73");spark(0,2,12);
+      });
+      local(312,407,-.37,1,()=>{
+        oval(0,0,338,69,"#ffbf76");oval(0,0,323,60,"#994391");oval(0,0,304,52,"#ffeba4");oval(0,0,273,42,"#512462");
+        const planet=new Path2D();planet.arc(0,0,186,0,tau);
+        g.save(); g.clip(planet);
+        rect(-186,-186,372,372,gradient(-186,186,"#fff698","#ff9057","#f6447c","#662478"));
+        for(let i=0;i<21;i++) {
+          const y=rand()*380-190;
+          shape(`M-200 ${y}Q0 ${y+54} 200 ${y}`,i%2?"#ffed9d73":"#95187955",rand()*13+2);
+        }
+        glow(-70,-120,160,"#fff8ad99");
+        g.restore();
+        shape("M-338 0A338 69 0 0 0 338 0A273 42 0 0 1 -273 0Z","#ffe99d");
+        shape("M-320 0A320 59 0 0 0 320 0","#e99983",5);
+      });
+      for(const [x,y,r] of [[108,162,53],[512,702,44],[406,105,15]]){
+        oval(x,y,r,r,"#4443b6");oval(x-6,y-7,r*.86,r*.86,"#6ce2ec");
+        oval(x-16,y-12,r*.25,r*.22,"#4cb7d6");
+      }
+      spark(465,230,32);spark(100,574,27);spark(158,698,18);
+    }
+
+    if (id===3) {
+      sky("#ffc2d9","#ff8bb4");
+      for(let i=0;i<840;i+=82) {
+        rect(i,0,41,840,"#fff8dc4a");rect(0,i,620,41,"#fff8dc4a");
+      }
+      oval(320,625,268,94,"#c24d795d");
+      oval(310,594,268,100,"#529eba");oval(310,580,268,100,"#d3fff6");
+      oval(310,582,223,66,"#ef7137");
+      shape("M167 299L107 555C83 673 537 673 513 555L453 299Z",gradient(300,630,"#ffad2a","#ffe977","#ffbd3a"));
+      shape("M180 363L143 536Q138 573 196 573L215 353Z","#fff7b4");
+      shape("M167 298L152 366Q185 352 177 393C168 450 217 445 223 405Q226 367 260 390Q299 414 350 388Q400 366 412 425Q443 448 440 386Q437 360 471 380L453 298Z","#944126");
+      oval(310,300,144,58,"#72302a");oval(303,288,129,44,"#c34320");
+      oval(244,286,40,9,"#ffb14d",-.24);
+      for(let i=0;i<4;i++) oval(305+(i%2)*10,274-i*22,71-i*13,24,cream,-.15);
+      cherry(325,176);
+      local(305,432,-.26,1,()=>{
+        shape("M-295 -20C-358 79 384 93 296 -18C339 43 -301 38 -295 -20Z","#fff9d3");
+        spark(227,45,30); spark(-244,34,17);
+      });
+      spark(91,238,40); spark(500,156,24);spark(418,727,35);
+    }
+
+    if (id===4) {
+      sky("#3c83ee","#55dcff","#ffebba");
+      clouds(190,.75);clouds(652,1.4);clouds(760,.63);
+      for(let i=0;i<4;i++) {
+        const [x,y,s]=[[500,130,.38],[93,565,.3],[450,712,.52],[300,355,1]][i];
+        local(x,y,i%2?-.24:.18,s,()=>{
+          for(const dir of [-1,1]) {
+            g.save();g.scale(dir,1);
+            shape("M130 8Q200 -82 291 -91Q288 -51 244 -33Q305 -43 271 -8Q257 6 224 12Q278 22 236 42Q184 62 123 41Z","#fafaff");g.restore();
+          }
+          const bread="M-131 -25C-233 -103 -125 -174 0 -174S232 -102 131 -25V122Q131 148 102 148H-102Q-131 148 -131 122Z";
+          shape(bread,"#a74626",23);shape(bread,"#ed8a32",14);shape(bread,"#ffd892");
+          shape("M-69 70Q-148 8 -80 -31C-41 -60 -56 -128 41 -92C117 -73 79 -62 103 1Q123 80 56 77Q-13 121 -69 70",cream);
+          oval(2,-9,56,53,"#ff9729");oval(0,-15,53,47,"#ffca26");oval(-19,-37,15,8,cream,-.5);
+        });
+      }
+    }
+
+    if (id===5) {
+      sky("#f9675b","#ffc986","#ffedb7");
+      for(let i=0;i<30;i++)local(310,390,i*tau/30,1,()=>shape("M0 0L-43 -650H43Z","#fffcaa35"));
+      sun(310,291,163);
+      clouds(344,.68);
+      oval(310,530,284,113,cream);oval(310,530,260,92,"#a93123");
+      for(let i=0;i<17;i++){
+        const y=492+i*7;
+        shape(`M78 ${y}q40 -18 80 0t80 0t80 0t80 0t80 0t70 0`,"#ffcf69",5);
+      }
+      shape("M69 510Q209 425 278 244H346Q411 411 562 517Q308 557 69 510","#215b9c");
+      shape("M310 249L351 480L307 419L270 499L281 396L212 461L253 357Z","#518fbd");
+      shape("M278 244H346Q360 285 413 374L355 339L346 384L316 324L284 369L271 335L207 380Q262 281 278 244",cream);
+      for(const x of [132,488]){
+        oval(x,520,57,43,cream,-.45);oval(x,520,32,29,"#ff8f32");
+      }
+      rect(222,732,176,34,"#15558a");
+      shape("M26 530C50 813 570 813 594 530C557 661 63 661 26 530",cream);
+      shape("M48 603C161 703 459 703 572 603L546 645C427 737 193 737 74 645Z","#e44636");
+      for(let i=0;i<3;i++)local(224+i*91,200-i%2*63,0,1,()=>shape("M0 0Q22 -18 0 -44T0 -90","#fffbd995",10));
+      shape("M381 527L598 172M406 533L620 218","#5a2843",14);
+    }
+
+    if (id===6) {
+      sky("#18143d","#632970","#df706c");stars(140);
+      sun(447,167,79);
+      shape("M45 460V253H575V460Z","#81513d");
+      shape("M45 253L131 154H489L575 253Z","#f0ba7d");
+      shape("M93 455L88 213Q93 184 118 201L223 275Q310 248 402 275L501 201Q524 189 526 218L531 460Z",ink);
+      shape("M118 234L178 281L127 317ZM493 234L443 281L495 317Z","#ef8790");
+      oval(310,420,225,153,ink);
+      for(const x of [203,417]){
+        oval(x,384,53,51,"#fae96c"); oval(x,384,21,46,"#120d28");oval(x-13,360,10,10,"#fff");
+      }
+      shape("M295 423H325L310 436Z","#ff94a4");
+      shape("M310 435q-15 24 -34 9M310 435q15 24 34 9",cream,4);
+      for(const dir of [-1,1])local(310,425,0,1,()=>{
+        g.scale(dir,1); shape("M147 0L277 -17M147 12L277 21",cream,4);
+      });
+      rect(45,482,530,280,"#d98b4d");rect(260,557,93,205,"#efbc7b");
+      shape("M45 482H575L618 598H2Z","#ffcb83");
+      for(const x of [167,450]){
+        oval(x,498,56,40,ink);oval(x,514,51,30,cream);
+        for(let i=-1;i<=1;i++)oval(x+30*i,526,18,22,cream);
+      }
+      shape("M83 722V662M67 679L83 660L99 679M134 722V662M118 679L134 660L150 679","#7a4930",7);
+      spark(65,125,22);spark(370,86,20);
+    }
+
+    if (id===7) {
+      sky("#131039","#28216b","#dc4c91","#ff9c6e");
+      stars(80,580);
+      for(const [x,y,r,c] of [[424,377,184,"#76fff2"],[108,445,98,"#ff94be"],[221,224,195,"#ffdb61"],[548,94,80,"#ffb38a"]]){
+        glow(x,y,r,c+"54");
+        local(x,y,0,r/200,()=>{
+          for(let i=0;i<46;i++){
+            g.rotate(tau/46);
+            shape("M0 -28Q-8 -88 0 -158",i%2?c:cream,3);
+            oval(0,-167-rand()*23,4,6,c);
+            if(i%4===0) spark(0,-198,12);
+          }
+        });
+      }
+      for(let i=0;i<22;i++){
+        const x=i*30,y=510+rand()*118;
+        rect(x,y,36,204,ink);
+        for(let j=0;j<6;j++)if(rand()>.35)rect(x+5,y+12+j*17,12,7,"#ffce77");
+      }
+      shape("M319 665L372 357L427 665M372 370V309M340 495H404M327 562H416","#ff6539",10);
+      shape("M340 495H404M327 562H416M342 527L391 454M397 527L356 454",cream,5);
+      rect(0,670,620,170,"#1a265d");
+      for(let i=0;i<280;i++)rect(rand()*620,670+rand()*175,rand()*47,rand()*4,["#ff954c","#e36bb9","#4975d9"][i%3]);
+    }
+
+    if (id===8) {
+      sky("#73efb9","#12ccbd","#1283be");
+      for(let i=0;i<12;i++){
+        local(rand()*620,rand()*840,rand(),1,()=>{
+          rect(-36,-36,72,72,"#ffffff32");rect(-31,-31,54,54,"#ffffff22");
+        });
+      }
+      bubbles(100);
+      shape("M108 431L130 387H151L185 335H245L282 400H334L410 257L505 293L550 440Z","#c7fcf778");
+      shape("M151 436L266 349L378 461L432 343L603 442Z","#1ab6a0");
+      shape("M413 372L511 29","#fff7e1",34); shape("M413 372L511 29","#ff6376",13);
+      oval(310,548,258,69,"#139ca3");
+      oval(310,523,247,75,"#fff5b2");
+      oval(316,429,180,161,"#ffd48c");oval(307,409,168,145,cream);
+      for(let i=0;i<7;i++)oval(170+i*46,479+rand()*22,48,38,cream);
+      cherry(346,244);
+      shape("M204 498Q234 330 170 206","#804037",17);
+      for(let i=0;i<7;i++)local(165,210,i*.84,1,()=>shape("M0 0Q-29 -112 22 -140L14 -95L28 -97Q41 -34 0 0",i%2?"#0f9069":"#126a5e"));
+      for(let i=0;i<37;i++)oval(rand()*620,580+rand()*236,rand()*49,2,"#c1fff87a");
+      spark(493,527,39);spark(76,315,32);
+    }
+
+    // 星の分岐。元の絵の一部を夜の景色に重ね、別の一枚にする。
+    if (id>=9) {
+      sky(...[["#19154a","#5034b6","#f390d0"],["#ea5680","#ffb258","#9e345b"],["#0b244b","#0a7e9d","#f0cf91"],["#271254","#973993","#ff8a63"]][id-9]);
+      stars(230);
+      if(id===9) {
+        sun(338,347,201);
+        for(let i=0;i<8;i++) local(40+rand()*565,rand()*750,-.6,.4+rand(),()=>{
+          shape("M0 0Q52 -12 177 0Q52 12 0 0","#fff2a748");spark(0,0,26);
+        });
+        // 星を運ぶくじら
+        local(303,443,-.31,1,()=>{
+          shape("M-240 22C-260 -112 -78 -146 27 -63Q135 18 200 -41Q157 -139 123 -119Q213 -168 230 -96Q284 -141 294 -102Q239 -95 232 -24C199 132 -161 205 -240 22Z","#20327b");
+          shape("M-240 22Q-117 84 139 65Q-110 213 -240 22","#8fe4fe");
+          oval(-153,9,10,10,cream);
+          shape("M-58 40Q-14 160 94 145L12 22","#253788");
+          for(let i=0;i<11;i++) spark(-114+rand()*210,rand()*42-50,rand()*15+6);
+        });
+        bubbles(60);
+      }
+      if(id===10) {
+        sun(311,366,214);
+        local(310,476,-.14,1,()=>{
+          oval(0,88,235,81,"#eb4a45");oval(0,69,234,75,cream);
+          oval(0,53,213,64,"#694038");
+          for(let i=0;i<4;i++){
+            const y=12-i*41;
+            oval(0,y,174,65,"#bd5923");oval(0,y-19,177,65,"#ffb747");
+            oval(0,y-25,159,54,"#e47828");
+          }
+          shape("M-147 -132Q-102 -177 0 -156T145 -121Q166 -86 113 -84L111 -23Q95 25 76 -21L75 -81Q10 -57 -12 -83L-15 13Q-29 41 -43 14L-46 -86Q-165 -88 -147 -132","#9a391e");
+          shape("M-56 -149L-5 -174L50 -145V-121L0 -98L-56 -125Z","#ffd938");
+          shape("M-56 -149L-5 -174L50 -145L0 -121Z",cream);
+          for(let i=0;i<8;i++)spark(-210+rand()*420,rand()*210-190,17);
+        });
+        cherry(394,234);clouds(770);
+      }
+      if(id===11) {
+        sun(305,306,210);
+        for(let i=0;i<5;i++) {
+          local(156+i*81,310+Math.cos(i*4)*60,-.4+i*.13,1,()=>{
+            shape("M0 399Q-40 215 0 10","#215856",8);
+            shape("M0 255Q-71 258 -69 196Q-15 202 0 255M0 213Q63 205 70 151Q14 162 0 213","#1b8c75");
+            // 猫の花畑
+            for(let j=0;j<9;j++) {g.rotate(tau/9);oval(0,51,15,31,j%2?"#ffcf38":"#ff9734");}
+            shape("M-42 0V-52L-13 -32H14L42 -52V0Z",ink);
+            oval(0,6,44,38,ink);
+            oval(-17,-3,6,10,cream);oval(17,-3,6,10,cream);oval(0,10,5,4,red);
+          });
+        }
+        for(let i=0;i<70;i++)oval(rand()*620,660+rand()*190,36,83,i%3?"#207f65":"#225b54",rand()*2-1);
+      }
+      if(id===12) {
+        sun(140,150,75);
+        for(let i=0;i<7;i++){
+          local([112,530,90,497,189,370,310][i],[311,146,615,674,766,111,410][i],.4*Math.sin(i),i===6?1.4:.34,()=>{
+            for(let j=-3;j<=3;j++)shape(`M${j*28} 0q-40 49 0 100t0 111`,j%2?"#ff93ff":"#8bf4ff",6);
+            shape("M-126 0C-126 -210 126 -210 126 0Q100 36 65 0Q30 39 0 0Q-22 32 -65 0Q-98 36 -126 0",gradient(-160,24,"#66ffff","#9f82ff","#fda2fe"));
+            for(let k=0;k<12;k++)spark(rand()*156-78,-rand()*82-15,8);
+            oval(-53,-109,30,12,"#fff9",-.6);
+          });
+        }
+      }
+    }
+    return art;
+  }
+
+  // ---------------------------------------------------------------------
+  // 入力 (ドラッグ)
+  // ---------------------------------------------------------------------
+  let dragIndex = -1;
+  let grabOffsetX = 0, grabOffsetY = 0;
+  let targetX = 0, targetY = 0;      // このフレームの目標
+  let prevTargetX = 0, prevTargetY = 0; // 前フレームの目標 (サブステップ補間用)
+  let releasedGrip = -1, residualLoad = 0;
+  let grabLag = 0; // ポインタとつまみ点の距離 = 張力メーター(紙が張っているほど大きい)
+  let lastPointerX = 0, lastPointerY = 0, lastPointerAt = 0;
+  let dragSpeed = 0; // px/s: ゆっくり剥がす操作と、乱暴に引く操作を分ける
+
+  function canvasPos(evt) {
+    const rect = canvas.getBoundingClientRect();
+    const cx = (evt.clientX !== undefined) ? evt.clientX : evt.touches[0].clientX;
+    const cy = (evt.clientY !== undefined) ? evt.clientY : evt.touches[0].clientY;
+    return {
+      x: (cx - rect.left) * (CSS_W / rect.width),
+      y: (cy - rect.top) * (CSS_H / rect.height),
+    };
+  }
+
+  function findGrabbable(px_, py_) {
+    let best = -1, bestD = 44; // グラブ半径
+    for (let k = 0; k < N; k++) {
+      if (bonded[k]) continue;
+      const d = Math.hypot(x[k] - px_, y[k] - py_);
+      if (d < bestD) { bestD = d; best = k; }
+    }
+    return best;
+  }
+
+  // どこからでも剥がせる: 既存の前線が近くになければ、クリックした場所に
+  // 一番近い接着点を新しい前線として開放する(グリッド間隔から直接計算)。
+  function nearestBondedPoint(px_, py_) {
+    const i = Math.round((px_ - MARGIN_X) / SPACING_X);
+    const j = Math.round((py_ - MARGIN_Y) / SPACING_Y);
+    if (i < 0 || i >= COLS || j < 0 || j >= ROWS) return -1;
+    const k = idx(i, j);
+    return bonded[k] ? k : -1;
+  }
+
+  // クリックした点を新しい前線として開放する。1点だけを剥がすと、盤面内部
+  // (8方向すべてが接着中)では定常張力が閾値へ構造的に届かず、何秒引いても
+  // 永久に前線が育たない(2026-07-06実測: 20秒保持しても完全停止)。
+  // spawnMembrane が最初の角を開けるのと同じ要領で、クリック地点を含む
+  // 2x2ブロックを一気に開放し、外周のまだ接着中の点へ後押しも注入する。
+  function pokeOpenAt(k0) {
+    const i0 = k0 % COLS, j0 = Math.floor(k0 / COLS);
+    const di = (i0 < COLS - 1) ? 1 : -1;
+    const dj = (j0 < ROWS - 1) ? 1 : -1;
+    const cells = [];
+    for (let ddj = 0; ddj < 2; ddj++) {
+      for (let ddi = 0; ddi < 2; ddi++) {
+        const i = i0 + ddi * di, j = j0 + ddj * dj;
+        if (i < 0 || i >= COLS || j < 0 || j >= ROWS) continue;
+        cells.push(idx(i, j));
+      }
+    }
+    for (const k of cells) {
+      if (!bonded[k]) continue;
+      bonded[k] = 0;
+      peeledCount++;
+      x[k] = restX[k] + di * 12;
+      y[k] = restY[k] + dj * 12;
+      px[k] = x[k]; py[k] = y[k];
+    }
+    for (const k of cells) {
+      for (const n of neighbor8[k]) {
+        if (!bonded[n]) continue;
+        peelProgress[n] += params.baseAdhesion * adhesion[n] * params.propagation;
+      }
+    }
+    return k0;
+  }
+
+  function onPointerDown(evt) {
+    if(evt.button !== 0 || (gameState !== "playing" && gameState !== "freeplay")) return;
+    if (releasedAt) nextSheet();
+    ensureAudio();
+    const p = canvasPos(evt);
+    if (gameState==="freeplay" && peeledCount<=8) {
+      const star = branches[currentWorld];
+      const next = star && Math.hypot(star[1]-p.x,star[2]-p.y)<=47 ? star[0] : normalNext(currentWorld);
+      if(next!==below) {
+        below = next;
+        revealCanvas = paintWorld(below);
+      }
+    }
+    const canAim = gameState === "playing" && peeledCount <= 8;
+    let g = findGrabbable(p.x, p.y);
+    if (g < 0) {
+      const k = nearestBondedPoint(p.x, p.y);
+      if (k >= 0) g = pokeOpenAt(k);
+    }
+    if (g >= 0) {
+      checkBeat();
+      releasedGrip = -1;
+      residualLoad = 0;
+      pullX = p.x;
+      pullY = p.y;
+      if (canAim) {
+        multiplier = Math.hypot(markX-p.x,markY-p.y) <= targetRadius() ? 2 : 1;
+        if (multiplier === 2) playBurst(1600, 5, .45, .11);
+      }
+      dragIndex = g;
+      grabOffsetX = x[g] - p.x;
+      grabOffsetY = y[g] - p.y;
+      prevTargetX = targetX = x[g];
+      prevTargetY = targetY = y[g];
+      lastPointerX = p.x;
+      lastPointerY = p.y;
+      lastPointerAt = evt.timeStamp;
+      dragSpeed = 0;
+      canvas.setPointerCapture && evt.pointerId !== undefined && canvas.setPointerCapture(evt.pointerId);
+    }
+    evt.preventDefault();
+  }
+
+  function onPointerMove(evt) {
+    if (dragIndex < 0) return;
+    const p = canvasPos(evt);
+    const elapsed = Math.max(1, evt.timeStamp - lastPointerAt);
+    const instantSpeed = Math.hypot(p.x - lastPointerX, p.y - lastPointerY) * 1000 / elapsed;
+    // 素早い入力を取りこぼさず、イベント間隔由来の細かな揺れだけを少し丸める。
+    dragSpeed = Math.max(instantSpeed, dragSpeed * 0.72);
+    lastPointerX = p.x;
+    lastPointerY = p.y;
+    lastPointerAt = evt.timeStamp;
+    prevTargetX = targetX; prevTargetY = targetY;
+    pullX = Math.max(0,Math.min(CSS_W,p.x));
+    pullY = Math.max(0,Math.min(CSS_H,p.y));
+    targetX = p.x + grabOffsetX;
+    targetY = p.y + grabOffsetY;
+    evt.preventDefault();
+  }
+
+  function onPointerUp(evt) {
+    if (dragIndex < 0) return;
+    // 速い払いでは最後の移動と指を離すイベントが同じフレームに入る。
+    // 残った張力を短く減衰させ、最後の引きもクリープに反映する。
+    if (evt.type==="pointerup" && peeledCount<=8) {
+      releasedGrip = dragIndex;
+      residualLoad = gripLoad(Math.hypot(targetX-x[dragIndex],targetY-y[dragIndex]));
+    }
+    dragIndex = -1;
+    dragSpeed = 0;
+  }
+
+  canvas.addEventListener("pointerdown", onPointerDown);
+  canvas.addEventListener("pointermove", onPointerMove);
+  window.addEventListener("pointerup", onPointerUp);
+  canvas.addEventListener("pointercancel", onPointerUp);
+
+  // ---------------------------------------------------------------------
+  // 物理: Verlet 積分 + 拘束緩和
+  // ---------------------------------------------------------------------
+  const FIXED_DT = 1 / 120;
+  const SUBSTEPS = 2;
+  const MAX_STEP = 26; // トンネリング防止: 1サブステップの最大移動量(px)
+
+  function substep(dt, subFrac) {
+    // Verlet 積分 (剥離済みの点は全て力学に従う。ドラッグ中のつまみ点も例外ではない)
+    const damping = params.damping;
+    const g = params.gravity;
+    for (let k = 0; k < N; k++) {
+      if (bonded[k]) continue;
+      let vx = (x[k] - px[k]) * damping;
+      let vy = (y[k] - py[k]) * damping;
+      const speed = Math.hypot(vx, vy);
+      if (speed > MAX_STEP) { const s = MAX_STEP / speed; vx *= s; vy *= s; }
+      const nx = x[k] + vx;
+      const ny = y[k] + vy + g * dt * dt;
+      px[k] = x[k]; py[k] = y[k];
+      x[k] = nx; y[k] = ny;
+    }
+
+    // 拘束緩和: 構造ばねはほぼ伸びない(非伸長性=引いても紙が付いてこない重さの正体)。
+    // シアばねはスライダーで柔らかさ(よじれ・ひらひら感)を調整する。
+    // つまみの「追従力」もここに1本の拘束として混ぜ、紙の引き戻しと綱引きさせる:
+    // 張っている間はポインタとつまみの距離がぐんぐん開き(=重さの可視化)、
+    // 前線が剥がれて緩むと一気にスナップして追いつく(=解放の可視化)。
+    const tx = prevTargetX + (targetX - prevTargetX) * subFrac;
+    const ty = prevTargetY + (targetY - prevTargetY) * subFrac;
+    const gs = params.grabStiff;
+    for (let iter = 0; iter < RELAX_ITERS; iter++) {
+      if (dragIndex >= 0) {
+        x[dragIndex] += (tx - x[dragIndex]) * gs;
+        y[dragIndex] += (ty - y[dragIndex]) * gs;
+      }
+      for (let s = 0; s < springCount; s++) {
+        if (!springActive[s]) continue;
+        const a = springA[s], b = springB[s];
+        const aFree = !bonded[a];
+        const bFree = !bonded[b];
+        if (!aFree && !bFree) continue;
+        const stiff = springKind[s] === 0 ? STRUCT_STIFF : params.stiffness;
+        const rest = springRest[s];
+        let dx = x[b] - x[a], dy = y[b] - y[a];
+        let dist = Math.hypot(dx, dy);
+        if (dist < 1e-6) dist = 1e-6;
+        const diff = (dist - rest) / dist;
+        const cx = dx * diff * stiff;
+        const cy = dy * diff * stiff;
+        if (aFree && bFree) {
+          x[a] += cx * 0.5; y[a] += cy * 0.5;
+          x[b] -= cx * 0.5; y[b] -= cy * 0.5;
+        } else if (aFree) {
+          x[a] += cx; y[a] += cy;
+        } else {
+          x[b] -= cx; y[b] -= cy;
+        }
+      }
+    }
+
+    grabLag = dragIndex >= 0 ? Math.hypot(tx - x[dragIndex], ty - y[dragIndex]) : 0;
+  }
+
+  // ---------------------------------------------------------------------
+  // 剥離ロジック (心臓部)
+  // ---------------------------------------------------------------------
+  let peeledCount = 0;
+  let chainPeelBatch = 0;        // このステップで自走により剥がれた数
+  let chainPeelMagnitude = 0;
+  let manualPeelCount = 0;       // このステップで手引きの張力単独で剥がれた数
+  let manualPeelTensionSum = 0;  // 同上の張力合計 (ミチミチ音のトリガ)
+  let tearBatch = 0;
+  let tearFlash = null;
+  let slowMoUntil = 0;
+  let tearCooldownUntil = 0;
+  let warningBatch = 0;
+
+  let telemetry;
+  function resetTelemetry() {
+    telemetry = {
+      startedAt: performance.now(),
+      manualPeels: 0,
+      autoPeels: 0,
+      warningSignals: 0,
+      tears: [],
+    };
+  }
+
+  function telemetrySnapshot(reason) {
+    const tears = telemetry.tears;
+    const warned = tears.filter(t => t.warned).length;
+    return {
+      reason,
+      durationSeconds: Number(((performance.now() - telemetry.startedAt) / 1000).toFixed(1)),
+      tearCount: tears.length,
+      causeBreakdown: {
+        static: tears.filter(t => t.cause === "static").length,
+        shock: tears.filter(t => t.cause === "shock").length,
+      },
+      sourceBreakdown: {
+        manual: tears.filter(t => t.source === "manual").length,
+        auto: tears.filter(t => t.source === "auto").length,
+      },
+      warnedBeforeTearRate: tears.length ? Number((warned / tears.length).toFixed(2)) : 1,
+      peelCounts: { manual: telemetry.manualPeels, auto: telemetry.autoPeels },
+      tears,
+    };
+  }
+
+  function dumpTelemetry(reason) {
+    const snapshot = telemetrySnapshot(reason);
+    console.log("[beriberi telemetry]", JSON.stringify(snapshot, null, 2));
+    return snapshot;
+  }
+
+  function peelPoint(k, totalStress, isChain) {
+    bonded[k] = 0;
+    peeledCount++;
+
+    // 剥がれた瞬間のポップ: まだ接着している近傍から離れる方向へ初速を与える
+    let dirX = 0, dirY = 0, bondedNb = 0;
+    for (const n of neighbor8[k]) {
+      if (bonded[n]) { dirX += (restX[k] - restX[n]); dirY += (restY[k] - restY[n]); bondedNb++; }
+    }
+    if (bondedNb > 0) {
+      const len = Math.hypot(dirX, dirY) || 1;
+      const impulse = Math.min(6, totalStress * 0.08);
+      px[k] = x[k] - (dirX / len) * impulse;
+      py[k] = y[k] - (dirY / len) * impulse;
+    } else {
+      px[k] = x[k]; py[k] = y[k];
+    }
+
+    // 剥離進行度を隣接の未剥離点へ直接注入 (自走の核)。
+    // 割り算しない: 剥がれた1点が及ぼす後押しは、受け取る側それぞれの
+    // 閾値(adhesionLimit)に対する割合として効く。まだ張られていない
+    // 領域では drive がゼロなので injection だけでは閾値に届かず、
+    // 張っている前線でだけ連鎖が伸びる。
+    const survivors = neighbor8[k].filter(n => bonded[n]);
+    for (const n of survivors) {
+      const nLimit = params.baseAdhesion * adhesion[n];
+      peelProgress[n] += nLimit * params.propagation;
+    }
+
+    if (isChain) {
+      chainPeelBatch++;
+      chainPeelMagnitude += totalStress;
+      telemetry.autoPeels++;
+    } else {
+      manualPeelCount++;
+      manualPeelTensionSum += totalStress;
+      telemetry.manualPeels++;
+    }
+  }
+
+  let tearEventCount = 0;
+
+  // 切れていないばねをたどり、剥離済み領域の最大連結成分を数える。
+  function largestPieceCount() {
+    const seen = new Uint8Array(N);
+    let largest = 0;
+    const queue = new Int32Array(N);
+    for (let start = 0; start < N; start++) {
+      if (bonded[start] || seen[start]) continue;
+      let head = 0, tail = 0, count = 0;
+      queue[tail++] = start;
+      seen[start] = 1;
+      while (head < tail) {
+        const k = queue[head++];
+        count++;
+        for (const n of neighbor8[k]) {
+          if (bonded[n] || seen[n]) continue;
+          const s = pairToSpring.get(k * N + n);
+          if (s === undefined || !springActive[s]) continue;
+          seen[n] = 1;
+          queue[tail++] = n;
+        }
+      }
+      largest = Math.max(largest, count);
+    }
+    return largest;
+  }
+
+  // 破れた縁・どこからでも掴んだ点を新しいめくれ端にする: 接着点を剥離済みと
+  // 同じ要領で少し浮かせる。「破れは失敗だが、続きはここから」— 罰ではなく
+  // 新しい取っ掛かりにする。
+  //
+  // 周囲がまだ全面接着の孤立点(盤面の内部を直接クリックした場合など)は、
+  // 隣接8方向すべてから均等に引き戻されるため、コーナーの初期2x2ブロックと
+  // 違って定常張力がどれだけ引いても閾値へ届かず、永久に前線が育たない
+  // (2026-07-06実測で確認: 20秒保持しても0.4%のまま完全停止)。剥離済みの
+  // 点が連鎖する時と同じ「非分割の直接注入」を、開放した瞬間に周囲の
+  // 接着点へも先出しすることで、どこから始めても連鎖の芽を持たせる。
+  function convertToNewEdge(k) {
+    bonded[k] = 0;
+    peeledCount++;
+    let dirX = 0, dirY = 0, bondedNb = 0;
+    for (const n of neighbor8[k]) {
+      if (bonded[n]) {
+        dirX += (restX[k] - restX[n]); dirY += (restY[k] - restY[n]); bondedNb++;
+        peelProgress[n] += params.baseAdhesion * adhesion[n] * params.propagation;
+      }
+    }
+    if (bondedNb > 0) {
+      const len = Math.hypot(dirX, dirY) || 1;
+      x[k] = restX[k] + (dirX / len) * 10;
+      y[k] = restY[k] + (dirY / len) * 10;
+    } else {
+      x[k] = restX[k]; y[k] = restY[k];
+    }
+    px[k] = x[k]; py[k] = y[k];
+  }
+
+  function tearAt(k, cause, riskRatio) {
+    const wasDragging = dragIndex >= 0;
+    const warningDurationMs = tearWarningTime[k] * 1000;
+    for (const n of neighbor8[k]) {
+      if (bonded[n]) continue;
+      const s = pairToSpring.get(k * N + n);
+      if (s !== undefined) springActive[s] = 0;
+    }
+    tearEventCount++;
+    tearBatch++;
+    tearFlash = { x: restX[k], y: restY[k], at: performance.now() };
+    slowMoUntil = performance.now() + 300;
+    tearCooldownUntil = performance.now() + 220;
+    telemetry.tears.push({
+      atSeconds: Number(((performance.now() - telemetry.startedAt) / 1000).toFixed(2)),
+      cause,
+      source: wasDragging ? "manual" : "auto",
+      warned: warningDurationMs >= 150,
+      warningDurationMs: Math.round(warningDurationMs),
+      riskRatio: Number(riskRatio.toFixed(2)),
+    });
+    convertToNewEdge(k);
+    tearWarningTime[k] = 0;
+    tearWarningLevel[k] = 0;
+    // 破れた瞬間に新しい縁へ持ち替える。罰は一枚の確定だけに留め、操作の
+    // テンポを切らない。pointerup は通常どおりこの自動保持を解除する。
+    if (wasDragging) {
+      dragIndex = k;
+      grabOffsetX = x[k] - lastPointerX;
+      grabOffsetY = y[k] - lastPointerY;
+      prevTargetX = targetX = x[k];
+      prevTargetY = targetY = y[k];
+      grabLag = 0;
+      dragSpeed *= 0.25;
+    }
+  }
+
+  // 瞬間張力ではなく持続荷重で進める: この割合を超えた張力分だけが
+  // peelProgress を押し上げる。閾値ぎりぎりの微振動だけでは進まない
+  // (紙のクリープの土台。STRUCT_STIFF 同様スライダー非対応)。
+  const DRIVE_FRAC = 0.15;
+  // 進行減衰率スライダー(0.01〜0.5)を「1秒あたり何ポイント落ち着くか」に
+  // 換算するスケール。adhesionLimit(基礎20前後)に対して、手を止めてから
+  // 1〜2秒でクリープが元に戻る程度を狙う。
+  const REHEAL_SCALE = 100;
+
+  function gripLoad(distance) {
+    return Math.min(7, Math.max(0, distance - 25) * .058);
+  }
+
+  function updatePeeling() {
+    const grip = dragIndex >= 0 ? dragIndex : releasedGrip;
+    const load = dragIndex >= 0 ? gripLoad(grabLag) : residualLoad;
+    residualLoad = Math.max(0, residualLoad - FIXED_DT * 24);
+    if (!residualLoad) releasedGrip = -1;
+    chainPeelBatch = 0;
+    chainPeelMagnitude = 0;
+    manualPeelCount = 0;
+    manualPeelTensionSum = 0;
+    tearBatch = 0;
+    warningBatch = 0;
+
+    // 同じ張力でも、ゆっくりなら糊が剥がれ、急に引けば紙へ衝撃が入る。
+    // grabLag を掛けることで、紙が弛んだ状態でカーソルを振るだけでは破れない。
+    const shockStress = dragIndex >= 0
+      ? Math.max(0, dragSpeed - 560) * 0.05 * Math.min(1, grabLag / 18)
+      : 0;
+    let toreThisStep = false;
+
+    // 前線判定 + 張力計算 (このステップでの剥離対象を先に集める)
+    const toPeel = [];
+    for (let k = 0; k < N; k++) {
+      if (!bonded[k]) {
+        peelProgress[k] = 0;
+        tearWarningTime[k] = 0;
+        tearWarningLevel[k] = 0;
+        continue;
+      }
+      let sumStretch = 0;
+      let hasFrontNeighbor = false;
+      let frontNeighborCount = 0;
+      for (const n of neighbor8[k]) {
+        if (bonded[n]) continue;
+        const sIdx = pairToSpring.get(k * N + n);
+        if (sIdx === undefined || !springActive[sIdx]) continue; // 切断済みは前線としてカウントしない
+        hasFrontNeighbor = true;
+        frontNeighborCount++;
+        const rest = springRest[sIdx];
+        const dx = x[n] - restX[k], dy = y[n] - restY[k];
+        const dist = Math.hypot(dx, dy);
+        sumStretch += Math.max(0, dist - rest);
+      }
+      if (!hasFrontNeighbor) {
+        peelProgress[k] = 0;
+        tearWarningTime[k] = 0;
+        tearWarningLevel[k] = 0;
+        continue;
+      }
+      const dragTension = sumStretch;
+
+      const adhesionLimit = params.baseAdhesion * adhesion[k];
+
+      // --- 剥離進行 (クリープ蓄積) ---
+      // 非伸長拘束のせいで瞬間張力は adhesionLimit まで届かない設計になって
+      // いるため、判定そのものを「瞬間値」でなく「閾値超過分の持続」にする。
+      // 引き続ければ必ず進み、手を止めれば少しずつ落ち着く。
+      // 紙が追いつかない距離も持続荷重としてつまみの周囲に伝える。
+      // クリックだけでは進まず、短い引きでも溜めれば前線が育つ。
+      const pull = load && neighbor8[k].includes(grip) ? load : 0;
+      const drive = Math.max(0, dragTension - adhesionLimit * DRIVE_FRAC) + pull;
+      if (drive > 0) {
+        peelProgress[k] += drive * params.peelRate * FIXED_DT;
+        manualPeelTensionSum += drive; // ミチミチ音: 進行中だけ鳴る
+      } else {
+        peelProgress[k] = Math.max(0, peelProgress[k] - params.decay * REHEAL_SCALE * FIXED_DT);
+      }
+
+      // --- 破れ判定 (静的+衝撃、どちらも閾値超過の持続時間ベース) ---
+      // 複数方向から包囲した点は張力が分散する。強接着点も正面突破では破れ、
+      // 周囲を先に剥がして2方向以上から攻めると糊が先に負ける。
+      const baseStrengthLimit = params.tear * paperStrength[k];
+      const staticStrengthLimit = baseStrengthLimit * (1 + Math.max(0, frontNeighborCount - 1) * 0.65);
+      // 破れに使うのは手引き + 衝撃だけ。剥離進行度(peelProgress)は一切含めない。
+      // 70%で前兆、90%超が180ms継続した時だけ破れる。
+      const staticRatio = dragIndex >= 0 ? dragTension / Math.max(1, staticStrengthLimit) : 0;
+      const shockRatio = dragIndex >= 0 ? (dragTension + shockStress) / Math.max(1, baseStrengthLimit) : 0;
+      const riskRatio = Math.max(staticRatio, shockRatio);
+      const previousWarning = tearWarningLevel[k];
+      tearWarningLevel[k] = Math.max(0, Math.min(1, (riskRatio - 0.7) / 0.2));
+      if (riskRatio >= 0.7 && previousWarning <= 0) {
+        warningBatch++;
+        telemetry.warningSignals++;
+      }
+      if (riskRatio >= 0.9) tearWarningTime[k] += FIXED_DT;
+      else tearWarningTime[k] = Math.max(0, tearWarningTime[k] - FIXED_DT * 2.5);
+
+      const warningMatured = tearWarningTime[k] >= 0.18;
+      if (!toreThisStep && performance.now() >= tearCooldownUntil && warningMatured) {
+        const cause = shockRatio > staticRatio ? "shock" : "static";
+        tearAt(k, cause, riskRatio);
+        toreThisStep = true;
+        peelProgress[k] = 0;
+      } else if (peelProgress[k] >= adhesionLimit) {
+        const isChain = dragTension < adhesionLimit; // 自力の張力だけでは届かず、注入で超えた = 自走扱い
+        toPeel.push([k, dragTension, isChain]);
+      }
+    }
+    dragSpeed *= 0.82;
+    for (const [k, totalStress, isChain] of toPeel) peelPoint(k, totalStress, isChain);
+
+    // つまみ点が前線を追い越された(周囲が全部剥がれて埋もれた)ら、指はそこに
+    // 置いたまま、カーソルに一番近い「まだ前線にいる」剥離済み点へ持ち替える。
+    // これがないと、実際に紙をめくる手が縁について行くのと違い、同じ1点を
+    // 引き続けても前に進めなくなってしまう。
+    if (dragIndex >= 0 && !neighbor8[dragIndex].some(n => bonded[n])) {
+      let best = -1, bestD = 60;
+      for (let k = 0; k < N; k++) {
+        if (bonded[k]) continue;
+        if (!neighbor8[k].some(n => bonded[n])) continue; // それも埋もれている
+        const d = Math.hypot(x[k] - lastPointerX, y[k] - lastPointerY);
+        if (d < bestD) { bestD = d; best = k; }
+      }
+      if (best >= 0) {
+        grabOffsetX = x[best] - lastPointerX;
+        grabOffsetY = y[best] - lastPointerY;
+        prevTargetX = targetX = x[best];
+        prevTargetY = targetY = y[best];
+        dragIndex = best;
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------
+  // 音 (Web Audio) — ミチミチ音 / ベリッ音
+  // ---------------------------------------------------------------------
+  let audioCtx = null, noiseBuffer = null;
+  let michiAccum = 0;
+  const MICHI_UNIT = 26; // このぶん張力(px)が蓄積するたびにミチッと鳴る
+
+  // 100 BPM。発音予約・判定・表示を同じ AudioContext の時計で動かす。
+  const BEAT = .6;
+  const musicBtn = document.getElementById("music");
+  const rhythm = document.getElementById("rhythm");
+  const pulse = document.getElementById("pulse");
+  const hitLabel = document.getElementById("hit");
+  let musicBus, musicOn=true, epoch=0, tick=0, scheduler;
+  let streak=0, pendingHit=false, lastHit=-1, hitUntil=0;
+  const chords = [
+    [50,57,60,64,69], [43,55,59,62,69], [48,55,59,64,67], [45,52,55,60,64],
+    [41,53,57,60,67], [43,50,55,59,62], [40,52,55,59,62], [45,52,57,60,64]
+  ];
+  const melody = [2,0,4,0,3,0,2,1, 0,3,0,2,0,1,0,0, 4,0,0,3,2,0,1,0, 0,1,2,0,3,0,0,0];
+
+  function beatTime() { return audioCtx ? (audioCtx.currentTime-epoch)/BEAT : 0; }
+  function beatPhase() { return (beatTime()%1+1)%1; }
+
+  function note(midi, time, length, volume, type="sine") {
+    const osc=audioCtx.createOscillator(), env=audioCtx.createGain();
+    osc.type=type;
+    osc.frequency.value=440*2**((midi-69)/12);
+    env.gain.setValueAtTime(0,time);
+    env.gain.linearRampToValueAtTime(volume,time+.012);
+    env.gain.exponentialRampToValueAtTime(.0001,time+length);
+    osc.connect(env).connect(musicBus);
+    osc.start(time); osc.stop(time+length+.01);
+  }
+  function scheduleMusic() {
+    const now=audioCtx.currentTime;
+    tick=Math.max(tick,Math.ceil(beatTime()*2));
+    while(epoch+tick*BEAT/2 < now+.14) {
+      const t=epoch+tick*BEAT/2;
+      const chord=chords[Math.floor(tick/8)%chords.length];
+      const step=tick%8;
+      const world=releasedAt ? below : currentWorld;
+      const space=world===2 || world===9 || world===12;
+      const water=world===1 || world===8;
+      // ウッドベース、裏拍の鍵盤、絵によってベル／柔らかいシンセに変わる主旋律。
+      if (step===0 || step===4) note(chord[0]+(step===4?7:0),t,.7,.12);
+      if (step===1 || step===5) for (const pitch of chord.slice(1,4)) note(pitch,t,space?1.7:.49,.034);
+      if (step%2===0) note(79,t,.065,step===0?.056:.035,"triangle");
+      const key=melody[tick%melody.length];
+      if (key) {
+        const lead=chord[key]+12;
+        note(lead,t,space?1.45:water?.82:.39,.075,water||space?"sine":"triangle");
+        if (space||water) note(lead+12,t+.15,.51,.018);
+      }
+      if (streak>=2 && step%2) note(chord[4],t,.12,.054,"triangle");
+      if (streak>=4) note(chord[1+step%4]+12,t+.025,.27,.032);
+      tick++;
+    }
+  }
+  function syncMusic() {
+    clearInterval(scheduler);
+    const active=(gameState==="playing"||gameState==="freeplay") && !document.hidden && !album.open;
+    rhythm.classList.toggle("hidden", !active || !musicOn);
+    if (!audioCtx) return;
+    musicBus.gain.setTargetAtTime(active && musicOn ? 1 : 0,audioCtx.currentTime,.025);
+    if (!active || !musicOn) return;
+    scheduleMusic();
+    scheduler=setInterval(scheduleMusic,40);
+  }
+  function startMusic() {
+    ensureAudio();
+    epoch=audioCtx.currentTime+.25;
+    tick=streak=0;
+    lastHit=-1;
+    pendingHit=false;
+    hitUntil=0;
+    syncMusic();
+  }
+  musicBtn.onclick=()=>{
+    musicOn=!musicOn;
+    musicBtn.setAttribute("aria-pressed",String(musicOn));
+    syncMusic();
+  };
+  document.addEventListener("visibilitychange",syncMusic);
+  album.addEventListener("close",syncMusic);
+
+  function checkBeat() {
+    pendingHit=false;
+    if(!musicOn) return;
+    const beat=beatTime(), nearest=Math.round(beat);
+    if(nearest<0 || nearest===lastHit || Math.abs(beat-nearest)*BEAT>.115) return;
+    lastHit=nearest;
+    pendingHit=true;
+    const chord=chords[Math.floor(nearest/4)%chords.length];
+    note(chord[4]+12,audioCtx.currentTime,.39,.16);
+    hitUntil=performance.now()+460;
+  }
+  function showRhythm(t) {
+    if(rhythm.classList.contains("hidden")) return;
+    const phase=beatPhase();
+    pulse.style.transform="scale("+(1+Math.max(0,1-phase*4)*.55)+")";
+    hitLabel.textContent = t<hitUntil ? "ぴったり！" : streak ? "♪ ×"+streak : "拍に合わせてつまもう";
+  }
+
+  function ensureAudio() {
+    if (audioCtx) {
+      if(audioCtx.state==="suspended") audioCtx.resume();
+      return;
+    }
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    musicBus=audioCtx.createGain();
+    musicBus.gain.value=0;
+    musicBus.connect(audioCtx.destination);
+    const len = Math.floor(audioCtx.sampleRate * 1.2);
+    noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+    const data = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+  }
+
+  function resetAudioState() {
+    michiAccum = 0;
+  }
+
+  function playBurst(freqCenter, q, gain, duration) {
+    if (!audioCtx || !soundEnabled) return;
+    const now = audioCtx.currentTime;
+    const src = audioCtx.createBufferSource();
+    src.buffer = noiseBuffer;
+    const startAt = Math.random() * Math.max(0.01, noiseBuffer.duration - duration - 0.02);
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.value = freqCenter;
+    filter.Q.value = q;
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(gain, now + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    src.connect(filter).connect(g).connect(audioCtx.destination);
+    src.start(now, startAt, duration);
+    src.stop(now + duration + 0.03);
+  }
+
+  function playMichi(intensity) {
+    playBurst(140 + intensity * 220, 1.1, 0.12 + 0.22 * Math.min(1, intensity), 0.045 + 0.05 * Math.min(1, intensity));
+  }
+
+  // 手引きで一気に剥がれた時のベリ: 低め/中音域
+  function playBeriManual(count) {
+    const gain = Math.min(0.9, 0.18 + count * 0.05);
+    const dur = Math.min(0.2, 0.07 + count * 0.01);
+    playBurst(1300 + Math.random() * 700, 0.7, gain, dur);
+  }
+
+  // 自走(ボーナス応力の連鎖)で剥がれた時のベリ: 高音域
+  function playBeriChain(count, magnitude) {
+    const gain = Math.min(0.48, 0.14 + count * 0.016 + magnitude * 0.001);
+    const dur = Math.min(0.22, 0.08 + count * 0.012);
+    playBurst(2800 + Math.random() * 1800, 0.6, gain, dur);
+  }
+
+  function playTear(count) {
+    playBurst(105 + Math.random() * 45, 0.8, Math.min(0.8, 0.34 + count * 0.12), 0.24);
+  }
+
+  function playWarning(count) {
+    const gain = Math.min(0.34, 0.13 + count * 0.035);
+    playBurst(3900 + Math.random() * 900, 4.5, gain, 0.055);
+  }
+
+  // agg: そのフレームで実行された全物理ステップ分の集計 (フレームにつき1回だけ音を鳴らす)
+  function updateAudio(agg) {
+    if (!audioCtx) return;
+    if (agg.chainCount>0 && musicOn && soundEnabled) {
+      const t=audioCtx.currentTime;
+      musicBus.gain.cancelScheduledValues(t);
+      musicBus.gain.setTargetAtTime(.42,t,.025);
+      musicBus.gain.setTargetAtTime(1,t+.1,.12);
+    }
+    if (!soundEnabled) return;
+
+    if (dragIndex >= 0 && agg.manualTension > 0) {
+      michiAccum += agg.manualTension;
+      if (michiAccum > MICHI_UNIT) {
+        michiAccum %= MICHI_UNIT;
+        playMichi(Math.min(1, agg.manualTension / (MICHI_UNIT * 2)));
+      }
+    } else {
+      michiAccum *= 0.9;
+    }
+
+    if (agg.manualCount >= 2) playBeriManual(agg.manualCount);
+    if (agg.chainCount > 0) playBeriChain(agg.chainCount, agg.chainMag);
+    if (agg.warningCount > 0) playWarning(agg.warningCount);
+    if (agg.tearCount > 0) playTear(agg.tearCount);
+  }
+
+  // ---------------------------------------------------------------------
+  // 描画
+  // ---------------------------------------------------------------------
+  const PAPER_R = 255, PAPER_G = 249, PAPER_B = 232; // 表面 (紙)
+  const BACK_R = 232, BACK_G = 226, BACK_B = 205;    // 裏面 (糊のついた面、少しくすんだクリーム色)
+
+  function shoelaceSigned(x0,y0,x1,y1,x2,y2,x3,y3) {
+    return 0.5 * (
+      x0*y1 - x1*y0 +
+      x1*y2 - x2*y1 +
+      x2*y3 - x3*y2 +
+      x3*y0 - x0*y3
+    );
+  }
+
+  // グリッドの敷き方(MARGIN/SPACING)だけで決まる定数。restX/Yの値に依らないので
+  // spawnMembraneの度に呼び直す必要はなく、起動時に一度だけ計算すればよい。
+  let frontSign = 1;
+  function computeFrontSign() {
+    const x0 = MARGIN_X, y0 = MARGIN_Y;
+    const s = shoelaceSigned(x0, y0, x0 + SPACING_X, y0, x0 + SPACING_X, y0 + SPACING_Y, x0, y0 + SPACING_Y);
+    frontSign = s < 0 ? -1 : 1;
+  }
+
+  // 紙の模様は接着面にだけ印刷し、浮き上がった部分はメッシュで描く。
+  function drawCorner() {
+    const right = peeledCorner===1 || peeledCorner===2;
+    ctx.save();
+    ctx.translate(right ? CSS_W : 0, peeledCorner>=2 ? CSS_H : 0);
+    ctx.scale(right ? -1 : 1, peeledCorner>=2 ? -1 : 1);
+    const size = gameState==="idle" ? 108 : 58;
+    ctx.scale(size/100,size/100);
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0,0);ctx.lineTo(100,0);ctx.lineTo(0,100);ctx.closePath();
+    ctx.clip();
+    ctx.drawImage(revealCanvas,right ? revealCanvas.width-size*DPR : 0,peeledCorner>=2 ? revealCanvas.height-size*DPR : 0,size*DPR,size*DPR,0,0,100,100);
+    ctx.restore();
+
+    ctx.shadowColor="#28182555";ctx.shadowBlur=12*DPR;ctx.shadowOffsetY=8*DPR;
+    const fold = ctx.createLinearGradient(48,48,96,96);
+    fold.addColorStop(0,"#d6ccb3");fold.addColorStop(.35,"#fff");fold.addColorStop(1,"#fff7dc");
+    ctx.fillStyle=fold;
+    ctx.beginPath();ctx.moveTo(0,100);ctx.lineTo(100,0);
+    ctx.bezierCurveTo(91,25,103,64,84,83);ctx.bezierCurveTo(63,102,25,91,0,100);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // 次の紙では早く狙うほど当てやすい。描画と判定は同じ半径を使う。
+  function targetRadius() {
+    if (!sheetsCleared) return MARK_RADIUS;
+    const elapsed = Math.max(0, performance.now()-lastPeelAt);
+    return MARK_RADIUS * (1 - .55*Math.min(1,elapsed/SHEET_GRACE_MS));
+  }
+
+  function drawTarget() {
+    ctx.save();
+    ctx.translate(markX,markY);
+    const scale = targetRadius()/MARK_RADIUS;
+    ctx.scale(scale,scale);
+    ctx.rotate(-.18);
+    ctx.lineWidth=5;
+    ctx.strokeStyle="#191925";
+    ctx.fillStyle="#191925";
+    ctx.beginPath();ctx.arc(0,5,MARK_RADIUS,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle="#ffdb27";
+    ctx.beginPath();ctx.arc(0,0,MARK_RADIUS,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.fillStyle="#191925";
+    for(const dx of [-16,16]){
+      ctx.beginPath();ctx.ellipse(dx,-11,5,11,0,0,Math.PI*2);ctx.fill();
+    }
+    ctx.lineCap="round";
+    ctx.beginPath();ctx.arc(0,-4,30,.14*Math.PI,.86*Math.PI);ctx.stroke();
+    ctx.restore();
+  }
+
+  const drawX = new Float32Array(N), drawY = new Float32Array(N);
+  function render() {
+    const fresh = peeledCount<=8 && dragIndex<0 && !residualLoad;
+    const progress = peeledCount/N;
+    ctx.drawImage(revealCanvas,0,0,CSS_W,CSS_H);
+    if (fresh) {
+      if (gameState==="idle") {
+        ctx.fillStyle="#fff9e8";
+        ctx.fillRect(0,0,CSS_W,CSS_H);
+      } else ctx.drawImage(surface,0,0,CSS_W,CSS_H);
+    
+    } else {
+      ctx.save();
+      ctx.beginPath();
+      // 連続する接着セルをまとめて描き、サブピクセルの隙間をなくす。
+      for (let j=0;j<ROWS-1;j++) {
+        let start=-1;
+        for(let i=0;i<COLS;i++) {
+          const k=idx(i,j);
+          const flat=i<COLS-1 && bonded[k] && bonded[k+1] && bonded[k+COLS] && bonded[k+COLS+1];
+          if(flat && start<0) start=i;
+          if(!flat && start>=0) {
+            const left=start===0?0:restX[idx(start,j)];
+            const top=j===0?0:restY[k];
+            const right=i===COLS-1?CSS_W:restX[k];
+            const bottom=j===ROWS-2?CSS_H:restY[k+COLS];
+            ctx.rect(Math.floor(left),Math.floor(top),Math.ceil(right)-Math.floor(left),Math.ceil(bottom)-Math.floor(top));
+            start=-1;
+          }
+        }
+      }
+      ctx.clip();
+      ctx.drawImage(surface,0,0,CSS_W,CSS_H);
+      ctx.restore();
+    }
+    if(fresh) {
+      drawCorner();
+      drawSecret(currentWorld);
+      if(gameState==="playing") drawTarget();
+      return;
+    }
+
+    // 剥がれた面は引く方向にたわんで畳まれ、最後は重力で落下する。
+    const restArea = SPACING_X * SPACING_Y;
+    ctx.save();
+    const scale=1-.65*progress;
+    const fall = releasedAt ? (performance.now()-releasedAt)/330 : 0;
+    ctx.translate(pullX,pullY+CSS_H*1.5*fall*fall);
+    ctx.rotate(.45*fall);
+    ctx.scale(scale,scale);
+    ctx.translate(-pullX,-pullY);
+
+    // 持ち上がった紙を波状にたたむ。物理座標はそのままにして描画にだけ反映。
+    const front = new Path2D();
+    const fold = progress*progress;
+    for(let k=0;k<N;k++){
+      const phase = restY[k]*.024 + restX[k]*.006 + fall*6;
+      drawX[k] = x[k] + fold*32*Math.sin(phase);
+      drawY[k] = y[k] + fold*(.46*(CSS_H/2-restY[k])+34*Math.cos(phase));
+    }
+    for (let j = 0; j < ROWS - 1; j++) {
+      for (let i = 0; i < COLS - 1; i++) {
+        const a = idx(i, j), b = idx(i + 1, j), c = idx(i + 1, j + 1), d = idx(i, j + 1);
+
+        // 縁の構造ばねが1本でも切れていれば、そこは穴として何も描かない
+        const quadIntact =
+          springActive[pairToSpring.get(a * N + b)] &&
+          springActive[pairToSpring.get(b * N + c)] &&
+          springActive[pairToSpring.get(d * N + c)] &&
+          springActive[pairToSpring.get(a * N + d)];
+        if (!quadIntact) continue;
+
+        if (bonded[a] && bonded[b] && bonded[c] && bonded[d]) continue;
+        const signedArea = shoelaceSigned(drawX[a],drawY[a],drawX[b],drawY[b],drawX[c],drawY[c],drawX[d],drawY[d]);
+        const area = Math.abs(signedArea);
+        const ratio = Math.max(0.3, Math.min(1.2, area / restArea));
+        const bright = 0.5 + 0.5 * ratio;
+        const isBack = (signedArea < 0 ? -1 : 1) !== frontSign;
+        if (!isBack) {
+          front.moveTo(drawX[a],drawY[a]);
+          front.lineTo(drawX[b],drawY[b]);
+          front.lineTo(drawX[c],drawY[c]);
+          front.lineTo(drawX[d],drawY[d]);
+          front.closePath();
+        }
+        if (isBack) {
+          ctx.fillStyle = `rgb(${(BACK_R*bright)|0},${(BACK_G*bright)|0},${(BACK_B*bright)|0})`;
+        } else {
+          ctx.fillStyle = `rgb(${(PAPER_R*bright)|0},${(PAPER_G*bright)|0},${(PAPER_B*bright)|0})`;
+        }
+        ctx.beginPath();
+        ctx.moveTo(drawX[a], drawY[a]);
+        ctx.lineTo(drawX[b], drawY[b]);
+        ctx.lineTo(drawX[c], drawY[c]);
+        ctx.lineTo(drawX[d], drawY[d]);
+        ctx.closePath();
+        ctx.fill();
+        ctx.lineWidth=1.2;
+        ctx.strokeStyle=ctx.fillStyle;
+        ctx.stroke();
+      }
+    }
+
+    ctx.clip(front);
+    ctx.globalAlpha=.65;
+    ctx.drawImage(surface,0,0,CSS_W,CSS_H);
+    ctx.restore();
+
+    // 破れ前兆: 応力70%から紙が白化し、90%で最大になる。
+    for (let k = 0; k < N; k++) {
+      if (!bonded[k] || tearWarningLevel[k] <= 0) continue;
+      const level = tearWarningLevel[k];
+      const radius = SPACING * (0.7 + level * 0.8);
+      const white = ctx.createRadialGradient(restX[k], restY[k], 0, restX[k], restY[k], radius);
+      white.addColorStop(0, `rgba(255,255,255,${(0.35 + level * 0.55).toFixed(3)})`);
+      white.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = white;
+      ctx.beginPath();
+      ctx.arc(restX[k], restY[k], radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (dragIndex >= 0) {
+      const tension = Math.min(1, grabLag / 145);
+      const gx=drawX[dragIndex]*scale + pullX*(1-scale);
+      const gy=drawY[dragIndex]*scale + pullY*(1-scale);
+      ctx.beginPath();
+      ctx.moveTo(gx,gy);
+      ctx.lineTo(lastPointerX,lastPointerY);
+      ctx.strokeStyle="#191925";
+      ctx.lineWidth=4;
+      ctx.setLineDash([6,7]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.arc(gx,gy,10+tension*6,0,Math.PI*2);
+      ctx.fillStyle=multiplier===2?"#ffdb27":"#ff83b5";
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    if (tearFlash) {
+      const age = (performance.now() - tearFlash.at) / 1000;
+      if (age < 1) {
+        ctx.beginPath();
+        ctx.arc(tearFlash.x, tearFlash.y, 10 + age * 38, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(120,35,28,${(1 - age).toFixed(3)})`;
+        ctx.lineWidth = 5 * (1 - age) + 1;
+        ctx.stroke();
+      } else {
+        tearFlash = null;
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------
+  // 破れはコンボだけをリセット。剥離が途切れるとラン終了。
+  const REVEAL_MS = 550;
+  const COMBO_BREAK_MS = 500;
+  const SHEET_GRACE_MS = 1500;
+  const START_GRACE_MS = 4000; // 開始直後、端を目で探して掴むまでの猶予
+  const BEST_KEY = "beriberi_bestCombo";
+  let gameState = "idle"; // "idle" | "playing" | "gameover" | "freeplay"
+  let roundElapsed = 0;
+  let combo = 0;
+  let maxCombo = 0;
+  let sheetsCleared = 0;
+  let lastPeelAt = 0;
+  let breakDeadlineMs = COMBO_BREAK_MS;
+  let tearsThisRun = 0;
+  let bestCombo = 0;
+  try { bestCombo = parseInt(localStorage.getItem(BEST_KEY), 10) || 0; } catch {}
+
+  const hudEl = document.getElementById("gameHud");
+  const hudTimerEl = document.getElementById("hudTimer");
+  const hudComboEl = document.getElementById("hudCombo");
+  const hudSheetsEl = document.getElementById("hudSheets");
+  const overlayEl = document.getElementById("gameOverlay");
+  const ovTitleEl = document.getElementById("ovTitle");
+  const ovSubEl = document.getElementById("ovSub");
+  const ovBigScoreEl = document.getElementById("ovBigScore");
+  const ovBreakdownEl = document.getElementById("ovBreakdown");
+  const ovBestEl = document.getElementById("ovBest");
+  const btnPlayEl = document.getElementById("btnPlay");
+  const btnFreePlayEl = document.getElementById("btnFreePlay");
+
+  const promptEl = document.getElementById("prompt");
+  const graceEl = document.getElementById("grace");
+  const panel = document.getElementById("panel");
+  const settings = document.getElementById("settings");
+  const reset = document.getElementById("btnReset");
+  const home = document.getElementById("btnScoreMode");
+  const sound = document.getElementById("sound");
+  const intro = ovSubEl.innerHTML;
+  let soundEnabled = true;
+  let startedAt = 0;
+
+  function togglePanel(open) {
+    settings.setAttribute("aria-expanded",String(open));
+    panel.classList.toggle("hidden",!open);
+  }
+  settings.onclick = () => togglePanel(panel.classList.contains("hidden"));
+  sound.onclick = () => {
+    soundEnabled = !soundEnabled;
+    sound.setAttribute("aria-pressed", String(soundEnabled));
+    if(soundEnabled) {
+      ensureAudio();
+      playBurst(800, 1, .32, .12);
+    }
+  };
+
+  function setMode(mode,id=0) {
+    dragIndex = -1;
+    gameState = mode;
+    const playing = mode==="playing", free = mode==="freeplay";
+    togglePanel(false);
+    document.getElementById("record").classList.toggle("hidden",!playing && mode!=="gameover");
+    albumBtn.classList.toggle("hidden",playing || mode==="gameover");
+    caption.classList.toggle("hidden",!free);
+    if(playing||free) startMusic();
+    else syncMusic();
+    reset.classList.toggle("hidden",!playing && !free);
+    home.classList.toggle("hidden",mode==="idle");
+    hudEl.classList.toggle("hidden",!playing);
+    overlayEl.classList.toggle("hidden",playing || free);
+    overlayEl.classList.toggle("result",mode==="gameover");
+    ovBigScoreEl.classList.toggle("hidden",mode!=="gameover");
+    ovBreakdownEl.classList.toggle("hidden",mode!=="gameover");
+    ovBestEl.textContent = "×" + bestCombo.toLocaleString();
+    if(mode!=="gameover") {
+      prepareWorld(id);
+      visit(id);
+      render();
+    }
+  }
+
+  function startRound() {
+    setMode("playing");
+    combo = maxCombo = sheetsCleared = tearsThisRun = 0;
+    startedAt = lastPeelAt = performance.now();
+    breakDeadlineMs = START_GRACE_MS;
+  }
+
+  function endRound() {
+    const isNewBest = maxCombo > bestCombo;
+    if (isNewBest) {
+      bestCombo = maxCombo;
+      try { localStorage.setItem(BEST_KEY, String(bestCombo)); } catch {}
+    }
+    setMode("gameover");
+    ovBigScoreEl.textContent = "×" + maxCombo.toLocaleString();
+    ovTitleEl.textContent = isNewBest ? "最大コンボ更新！" : "最大コンボ";
+    ovSubEl.textContent = !maxCombo ? "紙をつまんで、ぐっと引こう！" :
+      breakDeadlineMs===SHEET_GRACE_MS ? "次の紙は1.5秒以内に剥がし始めよう！" : "剥がれが0.5秒止まったら終了！";
+    ovBreakdownEl.innerHTML =
+      `<span>経過時間<b>${roundElapsed.toFixed(1)}秒</b></span>` +
+      `<span>剥がした紙<b>${sheetsCleared}枚</b></span>` +
+      `<span>破れ<b>${tearsThisRun}回</b></span>`;
+    btnPlayEl.textContent = "もう一度";
+    dumpTelemetry("round-idle");
+  }
+
+  function showScoreMenu() {
+    setMode("idle");
+    ovSubEl.innerHTML = intro;
+    btnPlayEl.textContent = "コンボに挑戦";
+  }
+
+  btnPlayEl.onclick = startRound;
+  btnFreePlayEl.onclick = () => setMode("freeplay");
+
+  function nextSheet() {
+    prepareWorld(below,revealCanvas);
+    lastPeelAt = performance.now();
+    breakDeadlineMs = SHEET_GRACE_MS;
+  }
+
+  function updateGameRound(agg) {
+    const now = performance.now();
+    if (!releasedAt && peeledCount >= N) {
+      if (gameState === "playing") sheetsCleared++;
+      releasedAt = now;
+      streak=pendingHit ? streak+1 : 0;
+      if (gameState==="freeplay") visit(below);
+      if (pendingHit && musicOn) {
+        const chord=chords[Math.floor(Math.max(0,beatTime())/4)%chords.length];
+        const at=epoch+Math.ceil(beatTime()*2)*BEAT/2;
+        for(let n=0;n<3;n++) note(chord[n+2]+12,at+n*.075,.36,.11);
+      }
+      dragIndex = -1;
+      playBurst(490,1.1,.6,.21);
+    }
+    if (gameState !== "playing") return;
+    roundElapsed = (now-startedAt)/1000;
+    if (releasedAt && now-releasedAt >= REVEAL_MS) nextSheet();
+
+    if (agg.tearCount > 0) {
+      tearsThisRun += agg.tearCount;
+      combo = 0;
+      lastPeelAt = now;
+      breakDeadlineMs = COMBO_BREAK_MS;
+    }
+    const peeledThisFrame = agg.manualCount + agg.chainCount;
+    if (peeledThisFrame > 0) {
+      combo += peeledThisFrame * multiplier;
+      lastPeelAt = now;
+      breakDeadlineMs = COMBO_BREAK_MS;
+      maxCombo = Math.max(combo,maxCombo);
+    }
+    const remaining = 1 - (now-lastPeelAt)/breakDeadlineMs;
+    if (!releasedAt && remaining <= 0) return endRound();
+
+    hudTimerEl.textContent = roundElapsed.toFixed(1)+"秒";
+    hudComboEl.textContent = "×"+combo.toLocaleString();
+    hudSheetsEl.textContent = sheetsCleared + (releasedAt ? 0 : 1);
+    graceEl.style.transform = "scaleX(" + (releasedAt ? 1 : Math.min(1,remaining)) + ")";
+    promptEl.textContent = releasedAt ? "ベリッ！　"+sheetsCleared+"枚クリア" :
+      tearFlash ? "破れた！　そのまま続けよう" :
+      multiplier===2 && (dragIndex>=0 || peeledCount>8 || residualLoad) ? "スマイル！　コンボ2倍" :
+      dragIndex>=0 ? "ぐっと引こう！" :
+      peeledCount>8 ? "連鎖中！" :
+      sheetsCleared ? "次の紙をドラッグ！" : "スマイルから引くとコンボ2倍！";
+  }
+
+  // ---------------------------------------------------------------------
+  // メインループ (固定タイムステップ)
+  // ---------------------------------------------------------------------
+  let lastTime = 0;
+  let accumulator = 0;
+  const statusEl = document.getElementById("status");
+  let statusTimer = 0;
+
+  function frame(t) {
+    requestAnimationFrame(frame);
+    if (!lastTime) lastTime = t;
+    let frameDt = (t - lastTime) / 1000;
+    lastTime = t;
+    if (frameDt > 0.1) frameDt = 0.1; // タブ復帰などの巨大デルタを防ぐ
+    const realFrameDt = frameDt;
+    if (performance.now() < slowMoUntil) frameDt *= 0.3;
+
+    if (gameState==="idle" || gameState==="gameover") return;
+    // フリーでは次の入力まで下面が静止する。画面外の紙は更新しない。
+    showRhythm(t);
+    if (gameState==="freeplay" && releasedAt && t-releasedAt>REVEAL_MS) {
+      ctx.drawImage(revealCanvas,0,0,CSS_W,CSS_H);
+      drawSecret(below);
+      return;
+    }
+    accumulator += frameDt;
+    let steps = 0;
+    const dt = FIXED_DT;
+    const agg = { manualTension: 0, manualCount: 0, chainCount: 0, chainMag: 0, warningCount: 0, tearCount: 0 };
+    while (accumulator >= dt && steps < 6) {
+      const subFrac = 1 / SUBSTEPS;
+      for (let s = 1; s <= SUBSTEPS; s++) substep(dt, s * subFrac);
+      updatePeeling();
+      agg.manualTension += manualPeelTensionSum;
+      agg.manualCount += manualPeelCount;
+      agg.chainCount += chainPeelBatch;
+      agg.chainMag += chainPeelMagnitude;
+      agg.warningCount += warningBatch;
+      agg.tearCount += tearBatch;
+      accumulator -= dt;
+      steps++;
+    }
+    // 音はフレームにつき1回だけ判定する (複数物理ステップぶんの多重発火を防ぐ)
+    if (steps > 0) updateAudio(agg);
+
+    updateGameRound(agg);
+    if (gameState!=="gameover") render();
+
+    statusTimer += realFrameDt;
+    if (statusTimer > 0.2 || (peeledCount===N && (agg.manualCount || agg.chainCount))) {
+      statusTimer = 0;
+      const pct = ((peeledCount / N) * 100).toFixed(1);
+      const piecePct = ((largestPieceCount() / N) * 100).toFixed(1);
+      statusEl.textContent = `剥離率: ${pct}% / 現在の一枚: ${piecePct}% / 破れ: ${tearEventCount}`;
+    }
+  }
+
+  // ---------------------------------------------------------------------
+  // ボタン
+  // ---------------------------------------------------------------------
+  reset.onclick = () => gameState==="playing" ? startRound() : setMode("freeplay");
+  home.onclick = showScoreMenu;
+  window.addEventListener("keydown", evt => {
+    if(evt.code==="Escape") togglePanel(false);
+    if(evt.code==="Space" && !evt.repeat && (gameState==="playing" || gameState==="freeplay")) {
+      evt.preventDefault();
+      reset.click();
+    }
+  });
+  document.getElementById("btnDump").addEventListener("click", () => {
+    console.log("[beriberi settings]", JSON.stringify(params, null, 2));
+    dumpTelemetry("manual-dump");
+    statusEl.textContent = "設定とテレメトリをコンソールに出力しました";
+  });
+
+  // ---------------------------------------------------------------------
+  // 起動
+  // ---------------------------------------------------------------------
+  buildTopology();
+  computeFrontSign();
+  bindSliders();
+  showScoreMenu();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
